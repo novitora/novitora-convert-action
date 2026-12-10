@@ -1,0 +1,55 @@
+name: Release
+
+# Every push to main runs semantic-release. When a commit since the last tag is a feat, fix or perf, it tags
+# v<version>, moves the major tag (v1) to it, so `@v1` users get the change, and writes the GitHub release.
+# Other commits release nothing.
+#
+# The tag is pushed first, and a re-run after that releases nothing. So if moving v1 fails, run
+# scripts/move-major-tag.sh <version> with a token that can write tags; if only the GitHub release failed,
+# write it for the tag by hand.
+on:
+  push:
+    branches: [main]
+  # Runs the same release from main by hand, for a first release or after an outage. semantic-release
+  # releases only from main, so a run from another branch releases nothing.
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  test:
+    name: Test before release
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - run: test/run.sh
+
+  release:
+    name: Release
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # push the version tags and create the GitHub release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+      - run: npm ci --ignore-scripts --prefix .release
+      - name: semantic-release
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: .release/node_modules/.bin/semantic-release

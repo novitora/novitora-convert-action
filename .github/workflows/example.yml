@@ -1,0 +1,35 @@
+name: Example
+
+# Converts test/samples/release-notes.docx to PDF on the production API with the released action, the way a
+# user's workflow would. Run it by hand from the Actions tab; it needs a NOVITORA_API_KEY secret and runs a real
+# conversion on that key's account.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: example
+  cancel-in-progress: false
+
+jobs:
+  convert:
+    name: Word to PDF
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: novitora/novitora-convert-action@v1 # zizmor: ignore[unpinned-uses] the example shows what users write
+        id: convert
+        with:
+          files: test/samples/*.docx
+          to: pdf
+          api-key: ${{ secrets.NOVITORA_API_KEY }}
+      - name: The result is a PDF
+        run: test "$(head -c 5 novitora-output/release-notes.pdf)" = "%PDF-"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pdf
+          path: novitora-output/

@@ -1,0 +1,48 @@
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scripts:
+    name: Scripts against a mock API
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: test/run.sh
+
+  action:
+    name: Action on ${{ matrix.os }} against a mock API
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: scripts/start-mock-api.sh
+      - uses: ./ # zizmor: ignore[self-repository] tests the checked-out commit; `$/` for a root action is unconfirmed
+        id: convert
+        with:
+          files: test/samples/*.docx
+          to: pdf
+          api-key: ak_mock
+      - name: The outputs list the converted file
+        env:
+          PATHS: ${{ steps.convert.outputs.paths }}
+          JSON: ${{ steps.convert.outputs.json }}
+        run: scripts/check-outputs.sh novitora-output/release-notes.pdf

@@ -1,0 +1,65 @@
+name: Novitora Convert
+description: Convert files in a workflow with the Novitora API, such as Word to PDF or PNG to WebP.
+author: Novitora
+branding:
+  icon: refresh-cw
+  color: purple
+
+inputs:
+  files:
+    description: Files or glob patterns to convert, one per line, such as `docs/*.docx`.
+    required: true
+  to:
+    description: The format to convert to, such as `pdf`, `webp` or `mp3`.
+    required: true
+  api-key:
+    description: A Novitora API key. Keep it in a secret, such as `secrets.NOVITORA_API_KEY`.
+    required: true
+  output-dir:
+    description: Folder for the converted files. Existing files with the same names are replaced.
+    required: false
+    default: novitora-output
+  from:
+    description: The source format, for files whose names have no extension.
+    required: false
+    default: ""
+  options:
+    description: Conversion options as `key=value`, one per line. `npx novitora formats` lists each conversion's.
+    required: false
+    default: ""
+  cli-version:
+    description: The version of the `novitora` CLI to run. Leave it unset to use the version this release was tested with.
+    required: false
+    default: "1.0.0"
+
+outputs:
+  paths:
+    description: The converted files' paths, one per line.
+    value: ${{ steps.convert.outputs.paths }}
+  json:
+    description: The CLI's JSON report, one entry per input file.
+    value: ${{ steps.convert.outputs.json }}
+
+runs:
+  using: composite
+  steps:
+    - id: node
+      shell: bash
+      run: '"$GITHUB_ACTION_PATH/scripts/check-node.sh"'
+    # Only when the runner's Node.js is older than the CLI needs; when it runs, Node.js 24 stays on PATH for the rest
+    # of the job. Otherwise the job's Node.js is left alone.
+    - if: steps.node.outputs.setup == 'true'
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: 24
+    - id: convert
+      shell: bash
+      env:
+        NOVITORA_API_KEY: ${{ inputs.api-key }}
+        INPUT_FILES: ${{ inputs.files }}
+        INPUT_TO: ${{ inputs.to }}
+        INPUT_FROM: ${{ inputs.from }}
+        INPUT_OUTPUT_DIR: ${{ inputs.output-dir }}
+        INPUT_OPTIONS: ${{ inputs.options }}
+        INPUT_CLI_VERSION: ${{ inputs.cli-version }}
+      run: '"$GITHUB_ACTION_PATH/scripts/convert.sh"'
