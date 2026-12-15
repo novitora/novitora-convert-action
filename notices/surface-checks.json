@@ -1,0 +1,43 @@
+[
+  {
+    "file": "LICENSE",
+    "requiredSubstrings": ["MIT License", "Copyright (c) 2026 Uptraff Ltd"]
+  },
+  {
+    "file": "NOTICE",
+    "requiredFromChannel": ["noticeFileText"]
+  },
+  {
+    "file": "AGENTS.md",
+    "requiredFromChannel": ["agentsMdSection"]
+  },
+  {
+    "file": "llms.txt",
+    "requiredFromChannel": ["llmsTxtSection"]
+  },
+  {
+    "file": "action.yml",
+    "requiredSubstrings": ["SPDX-License-Identifier: MIT", "author: Uptraff Ltd (Novitora)"],
+    "requiredFromChannel": ["packageMetadataNotice"]
+  },
+  {
+    "file": "README.md",
+    "requiredFromChannel": ["packageMetadataNotice"]
+  },
+  {
+    "file": "scripts/check-headers.mjs",
+    "requiredSubstrings": ["SPDX-License-Identifier: MIT", "--check", "notices/ownership-notice.json"]
+  },
+  {
+    "headerDir": "scripts",
+    "extensions": [".sh", ".mjs"],
+    "requiredSubstrings": ["SPDX-License-Identifier: MIT"],
+    "requiredFromChannel": ["sourceHeaderLines"]
+  },
+  {
+    "headerDir": "test",
+    "extensions": [".sh", ".mjs"],
+    "requiredSubstrings": ["SPDX-License-Identifier: MIT"],
+    "requiredFromChannel": ["sourceHeaderLines"]
+  }
+]
