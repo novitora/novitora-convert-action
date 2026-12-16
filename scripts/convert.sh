@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
+# MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
 # Usage: run by action.yml with the action's inputs in INPUT_* environment variables and the key in
 # NOVITORA_API_KEY. Converts the files with the pinned novitora CLI, writes the `paths` and `json`
 # outputs and a job summary, and exits with the CLI's exit code (0 all converted, 1 a file failed,

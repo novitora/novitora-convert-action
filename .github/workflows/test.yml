@@ -22,6 +22,10 @@ jobs:
         with:
           persist-credentials: false
       - run: test/run.sh
+      - name: Ownership notices and source headers are intact
+        run: |
+          node scripts/check-ownership-notices.mjs --verify-vendored notices/ownership-notice.json --repo-dir . --checks notices/surface-checks.json
+          node scripts/check-headers.mjs --check
 
   action:
     name: Action on ${{ matrix.os }} against a mock API

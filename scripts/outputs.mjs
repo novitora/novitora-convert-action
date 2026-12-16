@@ -1,3 +1,6 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
+// MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
 // Usage: node outputs.mjs <report.json> — run by convert.sh. Turns the novitora CLI's JSON report into
 // the action's `paths` and `json` outputs and a job summary table. Paths are written relative to the
 // workspace, so later steps can pass them to other actions.

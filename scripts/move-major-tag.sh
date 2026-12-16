@@ -1,4 +1,7 @@
 #!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
+# MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
 # Usage: GITHUB_TOKEN=... GITHUB_REPOSITORY=owner/repo scripts/move-major-tag.sh <version>
 # Run by semantic-release (.releaserc.json) once v<version> is tagged and pushed: points the major tag,
 # such as v1, at the same commit, creating it the first time, so workflows that use `@v1` get the release.
