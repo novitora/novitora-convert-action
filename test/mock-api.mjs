@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
-// MIT applies to this client code only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
+// MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
 // Usage: node test/mock-api.mjs <port-file> — a stand-in for the Novitora API, for testing the action
 // without a key. It converts by echoing the upload back, fails any file named bad.*, and writes its
 // port to <port-file> once it listens. Stop it with SIGTERM.

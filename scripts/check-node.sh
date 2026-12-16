@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
-# MIT applies to this client code only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
+# MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
 # Usage: run by action.yml. Writes setup=true to $GITHUB_OUTPUT when the runner has no Node.js 22.12 or
 # newer, which the novitora CLI needs, so the action installs Node.js 24 for its own step only then.
 set -euo pipefail

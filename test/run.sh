@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
-# MIT applies to this client code only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
+# MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
 # Usage: test/run.sh — runs scripts/convert.sh the way action.yml does, against test/mock-api.mjs, and
 # checks its outputs, summary and exit codes. Needs Node.js 22.12 or newer. Set NOVITORA_CLI_JS to a
 # built novitora CLI (dist/cli.js) to test an unpublished CLI; otherwise npm installs cli-version from npmjs.org.

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
-# MIT applies to this client code only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
+# MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
 # Usage: scripts/start-mock-api.sh — for .github/workflows/test.yml. Starts test/mock-api.mjs in the
 # background and points later steps at it through NOVITORA_BASE_URL in $GITHUB_ENV.
 set -euo pipefail
