@@ -108,7 +108,7 @@ converting anything, when an input is wrong (no files match, an unknown option f
 
 ## Support
 
-Questions and bugs: [GitHub issues](https://github.com/novitora/novitora-convert-action/issues) or api@novitora.com.
+Questions and bugs: [GitHub issues](https://github.com/novitora/novitora-convert-action/issues) or the [help page](https://novitora.com/docs/api/help).
 Security reports: see [SECURITY.md](SECURITY.md).
 
 ## License
