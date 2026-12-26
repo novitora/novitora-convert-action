@@ -1,5 +1,10 @@
 # Novitora Convert
 
+> [!IMPORTANT]
+> The beta preview of the Novitora API has ended. Calls answer 404 until the new version of the API opens, and that
+> version will need a new API key. We are preparing a release of this action for it. The
+> [API changelog](https://novitora.com/docs/api/changelog) says what has ended.
+
 Convert files in a GitHub Actions workflow with the [Novitora API](https://novitora.com/docs/api): Word documents to
 PDF, images to WebP, videos to MP3 and over 500 other conversions. The converted files land in a folder of the
 workspace, ready for the next step to upload, commit or publish.
