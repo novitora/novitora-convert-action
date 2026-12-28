@@ -144,6 +144,13 @@ describe("a run that works", () => {
     expect(paths).toEqual(["pages/book-1.pdf", "pages/book-2.pdf", "pages/book-3.pdf"]);
   });
 
+  it("runs a tool that takes a text in the place of a file", async () => {
+    const { exit, log, paths } = await act({ tool: "make-speech", options: "text=It is ready.", to: "mp3" });
+    expect({ exit, paths }).toEqual({ exit: 0, paths: ["novitora-output/result.mp3"] });
+    expect(api.starts[0]).toMatchObject({ files: [], options: { text: "It is ready.", to: "mp3" } });
+    expect(log).toContain("novitora: make-speech -> novitora-output/result.mp3\n");
+  });
+
   it("gives what a tool finds only to later steps, because others can read the log", async () => {
     await put("plan.pdf");
     const { exit, log, json, summary } = await act({ tool: "file-info", files: "plan.pdf" });

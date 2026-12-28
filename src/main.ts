@@ -161,10 +161,12 @@ setOutput("paths", report.flatMap(({ outputs }) => outputs).join("\n"));
 setOutput("json", JSON.stringify(report));
 // What a tool found out goes nowhere but into `json`: many people can read the log and the summary.
 if (report.length > 0 && env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, summaryOf(tool, report));
-for (const { inputs, outputs } of report) for (const path of outputs) log(`${some(inputs, 2).join(", ")} -> ${path}`);
+/** A job without files, such as that of a web page, goes by the name of its tool. */
+const nameOf = ({ inputs }: Result): string => some(inputs, 2).join(", ") || tool;
+for (const one of report) for (const path of one.outputs) log(`${nameOf(one)} -> ${path}`);
 if (code !== 0) {
   const failed = report.find(({ error }) => error !== null);
-  const about = failed ? `${some(failed.inputs, 2).join(", ")}: ${failed.error?.message}` : last;
+  const about = failed ? `${nameOf(failed)}: ${failed.error?.message}` : last;
   tellRunner("error title=Novitora", failed && report.length > 1 ? `${about} ${last}` : about);
 }
 process.exitCode = code;

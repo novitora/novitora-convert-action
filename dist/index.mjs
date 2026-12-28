@@ -3180,8 +3180,8 @@ var encoder = new TextEncoder();
 runtime.fetch = nodeFetch;
 var FOUR_GIB = 2 ** 32;
 var openPath = async (path2) => {
-  const { size, isFile: isFile2 } = await stat(path2).then((info) => ({ size: info.size, isFile: info.isFile() }));
-  if (!isFile2)
+  const { size, isFile: isFile3 } = await stat(path2).then((info) => ({ size: info.size, isFile: info.isFile() }));
+  if (!isFile3)
     throw new NovitoraError(`${JSON.stringify(path2)} is not a file, perhaps a folder.`);
   const blob = await openAsBlob(path2);
   if (size >= FOUR_GIB && blob.size !== size) {
@@ -7760,22 +7760,23 @@ var toolOf = async (client, name, fields, signal) => {
     throw error;
   }
 };
+var isFile2 = (tool2, name) => tool2.file_fields.some((one) => one.name === name);
+var isEmpty = (value) => value === void 0 || value === null || value === "";
 var checkFields = (tool2, fields, files) => {
   const schemas = [tool2.input_schema, tool2.settings_schema];
   const known = new Set(schemas.flatMap((one) => Object.keys(one.properties ?? {})));
-  const isFile2 = (name) => tool2.file_fields.some((one) => one.name === name);
   const see = `\`novitora tools ${tool2.name}\` shows what it takes.`;
   for (const name of Object.keys(fields)) {
-    if (isFile2(name))
+    if (isFile2(tool2, name))
       throw new UsageError(`\`${name}\` is a file, not an option. ${see}`);
     if (!known.has(name) && schemas.every((one) => one.additionalProperties === false))
       throw new UsageError(`${tool2.name} has no option \`${name}\`${tool2.name === "convert" && fields.to ? ` when it makes ${fields.to}` : ""}. ${see}`);
   }
-  const isGiven = (name) => files.has(name) || !["", null, void 0].includes(fields[name]);
+  const isGiven = (name) => files.has(name) || !isEmpty(fields[name]);
   for (const name of schemas.flatMap((one) => one.required ?? []).filter((one) => !isGiven(one))) {
     if (name === "to")
       throw new UsageError("Say with --to what to make, such as --to pdf.");
-    throw new UsageError(`${tool2.name} also needs ${isFile2(name) ? `--file ${name}=<path>` : `--option ${name}=…`}.`);
+    throw new UsageError(`${tool2.name} also needs ${isFile2(tool2, name) ? `--file ${name}=<path>` : `--option ${name}=…`}.`);
   }
   if (tool2.needs_one_of.length > 0 && !tool2.needs_one_of.some(isGiven))
     throw new UsageError(`${tool2.name} needs at least one of these options: ${tool2.needs_one_of.join(", ")}.`);
@@ -7787,8 +7788,14 @@ var planTasks = async (tool2, fields, texts, flags, { client, cwd, signal }, war
     throw new UsageError(`${tool2.name} takes one file for each job, so --together does not fit.`);
   if (!first && texts.length > 0)
     throw new UsageError(`${tool2.name} takes no files.`);
-  if (first && texts.length === 0 && (first.min_files > 0 || tool2.needs_one_of.includes(first.name)))
-    throw new UsageError("Say which files: paths, patterns, a folder or https:// links.");
+  const isOneOf = first !== void 0 && tool2.needs_one_of.includes(first.name);
+  const others = isOneOf ? tool2.needs_one_of.filter((name) => !isFile2(tool2, name)) : [];
+  const instead = others.map((name) => fields[name]).filter((value) => !isEmpty(value));
+  const isText2 = instead.length > 0 && !instead.some((value) => /^\s*https?:\/\/\S+\s*$/i.test(String(value)));
+  if (first && texts.length === 0 && instead.length === 0 && (isOneOf || first.min_files > 0)) {
+    const or = others.map((name) => ` Or give --option ${name}=….`).join("");
+    throw new UsageError(`Say which files: paths, patterns, a folder or https:// links.${or}`);
+  }
   const main = texts.length > 0 ? first : void 0;
   const isTogether = main !== void 0 && main.max_files > 1;
   const beside = [];
@@ -7904,7 +7911,7 @@ var planTasks = async (tool2, fields, texts, flags, { client, cwd, signal }, war
         files: [...files.map((one) => [main?.name, one]), ...beside],
         place,
         expected: isKnown ? pathFor(place, `x.${fields.to}`) : void 0,
-        isFixed: !flags.again && own.length > 0 && own.every((one) => one.fixed)
+        isFixed: !flags.again && (own.length > 0 ? own.every((one) => one.fixed) : isText2)
       };
     };
     return !main || isTogether ? [taskOf(sources2)] : sources2.map((one) => taskOf([one]));
@@ -8000,7 +8007,7 @@ var inLanes = async (items, lanes, work2) => {
   await Promise.all(Array.from({ length: Math.min(lanes, items.length) }, lane));
 };
 var firstOf = ({ files }) => files[0]?.[1];
-var findEarlier = async (tasks, nameOf, { lanes, needsData }, { client, signal }) => {
+var findEarlier = async (tasks, nameOf2, { lanes, needsData }, { client, signal }) => {
   const folders = /* @__PURE__ */ new Map();
   const mayBeHere = async ({ files, place: { file, folder, name } }) => {
     if (file)
@@ -8025,7 +8032,7 @@ var findEarlier = async (tasks, nameOf, { lanes, needsData }, { client, signal }
   await inLanes(tasks, lanes, async (task) => {
     if (signal.aborted || !await mayBeHere(task))
       return;
-    const reference = await nameOf(task).catch(() => void 0);
+    const reference = await nameOf2(task).catch(() => void 0);
     const job = reference === void 0 ? void 0 : await newestJob(reference);
     if (!job)
       return;
@@ -8046,8 +8053,8 @@ var runTool = async (name, texts, flags, context) => {
   if (fields.to && formats?.length === 1)
     fields.to = formats[0];
   const plan = await planTasks(tool2, fields, texts, flags, context, tell);
-  const nameOf = (task) => nameOfWork(context.apiKey, tool2.name, fields, task);
-  const found = tool2.returns_files && !fields.reference ? await findEarlier(plan.tasksOf(plan.sources), nameOf, { lanes: flags.concurrency, needsData: flags.json === true }, context) : /* @__PURE__ */ new Map();
+  const nameOf2 = (task) => nameOfWork(context.apiKey, tool2.name, fields, task);
+  const found = tool2.returns_files && !fields.reference ? await findEarlier(plan.tasksOf(plan.sources), nameOf2, { lanes: flags.concurrency, needsData: flags.json === true }, context) : /* @__PURE__ */ new Map();
   const isHere = new Set([...found.values()].flatMap(({ paths }) => paths.map(keyOf)));
   const own = plan.sources.filter(({ path: path2 }) => !path2 || !isHere.has(keyOf(path2)));
   const left = plan.left + plan.sources.length - own.length;
@@ -8148,7 +8155,7 @@ var runTool = async (name, texts, flags, context) => {
           await checkFree(goal, flags.overwrite === true);
       }
       const many = new Set(tool2.file_fields.filter((one) => one.max_files > 1).map((one) => one.name));
-      reference = await nameOf(task);
+      reference = await nameOf2(task);
       const input2 = { reference, ...fields };
       for (const [field, { value }] of task.files)
         input2[field] = many.has(field) ? [...input2[field] ?? [], value] : value;
@@ -8226,7 +8233,7 @@ var runTool = async (name, texts, flags, context) => {
 };
 
 // node_modules/novitora/dist/version.js
-var VERSION2 = "1.1.0";
+var VERSION2 = "1.1.1";
 
 // node_modules/novitora/dist/program.js
 var wholeNumber = (value) => {
@@ -8568,10 +8575,11 @@ var { code, report: report2, last } = await work(tool, stop.signal).catch((error
 setOutput("paths", report2.flatMap(({ outputs }) => outputs).join("\n"));
 setOutput("json", JSON.stringify(report2));
 if (report2.length > 0 && env2.GITHUB_STEP_SUMMARY) appendFileSync(env2.GITHUB_STEP_SUMMARY, summaryOf(tool, report2));
-for (const { inputs, outputs } of report2) for (const path2 of outputs) log2(`${some(inputs, 2).join(", ")} -> ${path2}`);
+var nameOf = ({ inputs }) => some(inputs, 2).join(", ") || tool;
+for (const one of report2) for (const path2 of one.outputs) log2(`${nameOf(one)} -> ${path2}`);
 if (code !== 0) {
   const failed = report2.find(({ error }) => error !== null);
-  const about = failed ? `${some(failed.inputs, 2).join(", ")}: ${failed.error?.message}` : last;
+  const about = failed ? `${nameOf(failed)}: ${failed.error?.message}` : last;
   tellRunner("error title=Novitora", failed && report2.length > 1 ? `${about} ${last}` : about);
 }
 process.exitCode = code;

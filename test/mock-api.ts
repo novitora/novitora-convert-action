@@ -40,6 +40,7 @@ const TOOLS: Record<string, { fields: ReturnType<typeof field>[]; options?: stri
     needs: ["file", "files"],
   },
   "file-info": { fields: [field("file", ["pdf"])] },
+  "make-speech": { fields: [field("file", ["docx", "md"], 0)], options: ["text", "to"], needs: ["file", "text"] },
   "split-pdf": { fields: [field("file", ["pdf"])] },
 };
 const describe = (name: string, to: string | null) => {
