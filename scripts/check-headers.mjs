@@ -26,8 +26,10 @@ const rawLines = [`SPDX-License-Identifier: ${spdx}`, ...headerLines];
 const IGNORE_DIRS = new Set(["node_modules", ".git", ".release"]);
 
 const TARGET_DIRS = [
+  { dir: "dist", extensions: [".mjs"] },
   { dir: "scripts", extensions: [".sh", ".mjs"] },
-  { dir: "test", extensions: [".sh", ".mjs"] },
+  { dir: "src", extensions: [".ts"] },
+  { dir: "test", extensions: [".ts"] },
 ];
 
 function collectFiles() {

@@ -6,16 +6,22 @@ the approach.
 ## Working on the action
 
 ```sh
-test/run.sh                      # the scripts against a mock API; fetches the pinned CLI from npm
-actionlint && zizmor --persona=pedantic .
-shellcheck scripts/*.sh test/run.sh
+npm ci --ignore-scripts
+npm run lint
+npm run typecheck
+npm run build && npm test
 ```
 
-The conversion itself happens in the [`novitora` CLI](https://github.com/novitora/novitora-cli); a change to how files
-are converted belongs there.
+GitHub runs `dist/index.mjs`, so commit it together with your change in `src/`; the tests run it against a small API on
+your machine.
+
+The work itself happens in the [`novitora` command](https://github.com/novitora/novitora-cli), which is built into that
+file. A change to how files are found, sent or saved belongs there.
 
 ## Commits and releases
 
 Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/): `feat:` for a new feature,
 `fix:` for a bug fix, `docs:`, `test:`, `chore:` and so on. Releases are made from `main` automatically and move the
-`v1` tag.
+`v1` tag. A breaking change stops the release: a new first number is decided by a person first.
+
+What more there is to say about a release goes into `.release/notes/<version>.md`. It becomes part of its notes.

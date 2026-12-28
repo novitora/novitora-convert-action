@@ -3,67 +3,62 @@
 # Official Novitora client by Uptraff Ltd (MIT-licensed client software and documentation; Novitora API, service, and brand remain proprietary to Uptraff Ltd - https://novitora.com/terms).
 
 name: Novitora Convert
-description: Convert files in a workflow with the Novitora API, such as Word to PDF or PNG to WebP.
+description: Convert, compress, merge, split and edit files in a workflow with the Novitora API.
 author: Uptraff Ltd (Novitora)
 branding:
   icon: refresh-cw
   color: purple
 
 inputs:
+  tool:
+    description: The tool to run, such as `compress-pdf`. They are listed at https://novitora.com/docs/api.
+    required: false
+    default: convert
   files:
-    description: Files or glob patterns to convert, one per line, such as `docs/*.docx`.
-    required: true
+    description: "What to work on, one on each line: files, patterns such as `docs/**/*.docx`, folders, or https:// links."
+    required: false
   to:
-    description: The format to convert to, such as `pdf`, `webp` or `mp3`.
-    required: true
-  api-key:
-    description: A Novitora API key. Keep it in a secret, such as `secrets.NOVITORA_API_KEY`.
-    required: true
+    description: The format to make, such as `pdf`, `webp` or `mp3`. Needed for `convert`.
+    required: false
+  from:
+    description: The format of the files, when their names do not say it.
+    required: false
+  options:
+    description: "Options of the tool: `name=value` on each line, or a JSON object."
+    required: false
+  file-fields:
+    description: Files for other fields of the tool, one on each line, such as `subtitles=film.srt`.
+    required: false
+  together:
+    description: "`true` makes one job with all the files, such as one PDF of many pictures."
+    required: false
+    default: "false"
+  each:
+    description: "`true` saves every file that a job makes on its own, not as one ZIP."
+    required: false
+    default: "false"
+  again:
+    description: "`true` does the same work once more, and it costs again. Without it, a run within 24 hours picks up the same jobs."
+    required: false
+    default: "false"
   output-dir:
-    description: Folder for the converted files. Existing files with the same names are replaced.
+    description: The folder for the results. Files of the same name are replaced.
     required: false
     default: novitora-output
-  from:
-    description: The source format, for files whose names have no extension.
+  api-key:
+    description: Your API key, from a secret such as `secrets.NOVITORA_API_KEY`.
+    required: true
+  base-url:
+    description: The address of the API. The key and the files go there.
     required: false
-    default: ""
-  options:
-    description: Conversion options as `key=value`, one per line. `npx novitora formats` lists each conversion's.
-    required: false
-    default: ""
-  cli-version:
-    description: The version of the `novitora` CLI to run. Leave it unset to use the version this release was tested with.
-    required: false
-    default: "1.0.0"
+    default: https://api.novitora.com
 
 outputs:
   paths:
-    description: The converted files' paths, one per line.
-    value: ${{ steps.convert.outputs.paths }}
+    description: The paths of the results from the workspace, one on each line.
   json:
-    description: The CLI's JSON report, one entry per input file.
-    value: ${{ steps.convert.outputs.json }}
+    description: "A JSON list with an entry for each job: `inputs`, `job_id`, `status`, `outputs`, `data`, `credits`, `warnings`, `error`."
 
 runs:
-  using: composite
-  steps:
-    - id: node
-      shell: bash
-      run: '"$GITHUB_ACTION_PATH/scripts/check-node.sh"'
-    # Only when the runner's Node.js is older than the CLI needs; when it runs, Node.js 24 stays on PATH for the rest
-    # of the job. Otherwise the job's Node.js is left alone.
-    - if: steps.node.outputs.setup == 'true'
-      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-      with:
-        node-version: 24
-    - id: convert
-      shell: bash
-      env:
-        NOVITORA_API_KEY: ${{ inputs.api-key }}
-        INPUT_FILES: ${{ inputs.files }}
-        INPUT_TO: ${{ inputs.to }}
-        INPUT_FROM: ${{ inputs.from }}
-        INPUT_OUTPUT_DIR: ${{ inputs.output-dir }}
-        INPUT_OPTIONS: ${{ inputs.options }}
-        INPUT_CLI_VERSION: ${{ inputs.cli-version }}
-      run: '"$GITHUB_ACTION_PATH/scripts/convert.sh"'
+  using: node24
+  main: dist/index.mjs

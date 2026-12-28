@@ -1,36 +1,47 @@
 # AGENTS.md
 
-`novitora/novitora-convert-action`: a composite GitHub Action that converts files in a workflow by running the
-[`novitora` CLI](https://github.com/novitora/novitora-cli) at an exact version against the Novitora API.
+`novitora/novitora-convert-action`: a GitHub Action that runs any tool of the Novitora API on files in a workflow. It is
+one JavaScript file, `dist/index.mjs`, which holds `src/main.ts` and the
+[`novitora` command](https://github.com/novitora/novitora-cli) at an exact version. The runner starts it with its own
+Node.js 24.
 
 ## Commands
 
-- `test/run.sh` runs `scripts/convert.sh` the way `action.yml` does against `test/mock-api.mjs` and checks its outputs,
-  summary and exit codes. Set `NOVITORA_CLI_JS` to a built CLI (`dist/cli.js`) to test an unpublished one; otherwise
-  it fetches `cli-version` from npm.
-- `actionlint`, `zizmor --persona=pedantic .`, `shellcheck scripts/*.sh test/run.sh`, and
-  `node scripts/check-ownership-notices.mjs --verify-vendored notices/ownership-notice.json --repo-dir . --checks notices/surface-checks.json && node scripts/check-headers.mjs --check`
-  before a pull request.
-- `.github/workflows/example.yml` runs a real conversion on that key's account against production with the released
-  `@v1`; run it by hand only, it needs the `NOVITORA_API_KEY` secret.
+- `npm ci --ignore-scripts`, then `npm run lint`, `npm run typecheck`, `npm run build`, `npm test`,
+  `npm run notices:check`. The tests start the built file, so build after every change in `src/`.
+- `npm run build:check` builds again and fails when `dist/` is not what is committed.
+- `actionlint`, `zizmor --persona=pedantic .` and `shellcheck scripts/*.sh` before a pull request.
+- `.github/workflows/example.yml` runs the released `@v1` on production. Start it by hand; its secret
+  `NOVITORA_API_KEY` can be a test key.
 
 ## Rules
 
-- Inputs reach the scripts only through `env:`, never inside `run:`; `convert.sh` validates each one before use.
-- The key is masked first thing and never logged.
-- The CLI is installed by `npm install` into a fresh folder under `RUNNER_TEMP`, with both registries named and
-  `--ignore-scripts`, never run with `npx` from the workspace: the repository being converted must not choose the
-  code that gets the key (`test/run.sh` checks it).
-- `cli-version` defaults to the exact CLI version this release was tested with; bump it, run the checks, and release.
-- Every shell step lives in `scripts/`, starts with a usage comment and runs `set -euo pipefail`.
+- **Commit `dist/` with every change** of `src/` or of a package inside it. Users run what is committed, and
+  `npm run build:check` compares.
+- **A new version of the command:** raise `novitora` in `package.json` to the exact version, build, test, commit it with
+  `dist/`, and release. What it does with files, results and errors belongs there, not here.
+- **Nothing is installed or fetched as code while it runs,** so a commit pins all that gets the key.
+- **Inputs are data:** each one is joined to its flag with `=`, and the tool and the files stand behind `--`. No input
+  can become a flag. Never start a shell.
+- **The key goes only to the input `base-url`,** never to an address from the environment: a step before can have set one.
+- **The key is hidden first of all,** and no message quotes an option: it can be a password.
+- **The log and the summary are read by others:** what a tool finds (`data`) goes only into the output `json`.
+- **A file's name is no command and no HTML:** the runner looks for `::` at the beginning of each line of the log and for
+  `##[` anywhere in it. So everything goes through `log()`, and names in the summary through `html()`.
+- `action.yml` and the tables in the README name the same inputs and outputs. A name of a release never goes away
+  without a new first number.
+- Shell scripts start with a usage comment and run `set -euo pipefail`.
 - Conventional Commits; a `feat` or `fix` on `main` releases `v<version>` and moves `v<major>`
-  (`.releaserc.json`, `scripts/move-major-tag.sh`). Never move a version tag by hand.
-- No API keys or tokens in the repository, tests or logs; the mock key is `ak_mock`.
+  (`.releaserc.json`, `scripts/move-major-tag.sh`). Never move a version tag by hand. A commit that is marked as breaking
+  stops the release: a person decides about a new first number.
+- No API keys or tokens in the repository, tests or logs; the mock key is `nvt_live_eu_mock`.
 
 ## Layout
 
-`action.yml` the action, `scripts/` its steps and the CI helpers, `test/` the mock API, the checks and a sample Word
-file, `.release/` pinned release tooling.
+`action.yml` the inputs and outputs · `src/main.ts` the action · `dist/` what runs, built by `scripts/build.mjs`, with
+the licences of the packages inside · `test/mock-api.ts` a small Novitora on this machine · `test/action.test.ts` runs
+`dist/index.mjs` against it as a runner would · `scripts/` build, release and CI helpers · `.release/` pinned release
+tools.
 
 ## Ownership, Licence Boundary, and Attribution
 

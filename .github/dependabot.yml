@@ -9,6 +9,22 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+  # A pull request that touches what is inside dist/ fails until somebody builds it anew: npm run build.
+  - package-ecosystem: npm
+    directory: /
+    cooldown:
+      default-days: 7
+    schedule:
+      interval: weekly
+    groups:
+      dev-dependencies:
+        dependency-type: development
+    ignore:
+      # Majors of these move by hand: TypeScript 7 is a new compiler, and Node's types follow the runner's Node.js.
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: npm
     directory: /.release
     cooldown:

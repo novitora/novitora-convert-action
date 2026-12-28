@@ -1,0 +1,265 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
+// MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
+import { spawn } from "node:child_process";
+import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { KEY, startMockApi } from "./mock-api.js";
+
+// These run dist/index.mjs, the file that the runner starts. After a change in src/, run `npm run build` first.
+const ACTION = fileURLToPath(new URL("../dist/index.mjs", import.meta.url));
+const isWindows = process.platform === "win32";
+// Some tests start the action many times, and on a busy machine each start takes a while.
+vi.setConfig({ testTimeout: 60_000 });
+let folder: string;
+let workspace: string;
+let api: Awaited<ReturnType<typeof startMockApi>>;
+beforeEach(async () => {
+  folder = await realpath(await mkdtemp(join(tmpdir(), "novitora-action-")));
+  workspace = join(folder, "workspace");
+  await mkdir(workspace);
+  api = await startMockApi();
+});
+afterEach(async () => {
+  await api.close();
+  await rm(folder, { recursive: true, force: true });
+});
+
+const put = async (...names: string[]) => {
+  for (const name of names) {
+    await mkdir(dirname(join(workspace, name)), { recursive: true });
+    await writeFile(join(workspace, name), `about ${name}`);
+  }
+};
+const read = (name: string) => readFile(join(workspace, name), "utf8");
+
+/** Runs the action as a runner does: inputs and files in the environment, defaults filled in. */
+const act = async (inputs: Record<string, string>, more: Record<string, string> = {}) => {
+  const files = { GITHUB_OUTPUT: join(folder, "output"), GITHUB_STEP_SUMMARY: join(folder, "summary") };
+  for (const file of Object.values(files)) await writeFile(file, "");
+  const given = {
+    tool: "convert",
+    "output-dir": "novitora-output",
+    together: "false",
+    "api-key": KEY,
+    "base-url": api.url,
+    ...inputs,
+  };
+  const env: Record<string, string | undefined> = {
+    ...process.env,
+    ...files,
+    GITHUB_WORKSPACE: workspace,
+    GITHUB_ACTION_REF: "v1",
+    ...more,
+  };
+  for (const [name, value] of Object.entries(given)) env[`INPUT_${name.toUpperCase()}`] = value;
+  const child = spawn(process.execPath, [ACTION], { cwd: workspace, env });
+  let log = "";
+  for (const stream of [child.stdout, child.stderr])
+    stream.on("data", (chunk) => {
+      log += chunk;
+    });
+  const exit = await new Promise((resolve) => child.once("close", resolve));
+  const outputs: Record<string, string> = {};
+  const written = await readFile(files.GITHUB_OUTPUT, "utf8");
+  const ends = new Set<string>();
+  for (const [, name = "", end = "", value = ""] of written.matchAll(/^(\w+)<<(.+)\n([\s\S]*?)\n\2$/gm)) {
+    outputs[name] = value;
+    ends.add(end);
+  }
+  // Whoever knew where an output ends could write another one with the name of a file.
+  expect(ends.size).toBe(2);
+  return {
+    exit,
+    log: log.replaceAll("\r\n", "\n"),
+    paths: outputs.paths?.split("\n").filter(Boolean).sort(),
+    json: JSON.parse(outputs.json ?? "null"),
+    summary: await readFile(files.GITHUB_STEP_SUMMARY, "utf8"),
+  };
+};
+
+describe("a run that works", () => {
+  it("converts what the lines name, and tells later steps where the results are", async () => {
+    await put("docs/a.docx", "docs/sub/b.docx", "c.md");
+    const { exit, log, paths, json, summary } = await act({ files: "docs/**/*.docx\n\n  c.md  \n", to: "pdf" });
+    expect({ exit, paths }).toEqual({
+      exit: 0,
+      paths: ["novitora-output/a.pdf", "novitora-output/c.pdf", "novitora-output/sub/b.pdf"],
+    });
+    expect(await read("novitora-output/sub/b.pdf")).toBe("convert: b.docx");
+    expect(json).toHaveLength(3);
+    expect(json[0]).toMatchObject({ inputs: ["docs/a.docx"], outputs: ["novitora-output/a.pdf"], credits: 1 });
+    expect(log).toContain("novitora: docs/sub/b.docx -> novitora-output/sub/b.pdf\n");
+    expect(summary.match(/<td>succeeded<\/td>/g)).toHaveLength(3);
+    expect(api.starts[0]?.userAgent).toMatch(/^novitora-action\/v1 novitora-cli\/\S+ novitora-node\//);
+  });
+
+  it("replaces what lies in the folder for the results", async () => {
+    await put("a.docx", "public/a.pdf");
+    expect((await act({ files: "a.docx", to: "pdf", "output-dir": "public" })).paths).toEqual(["public/a.pdf"]);
+    expect(await read("public/a.pdf")).toBe("convert: a.docx");
+  });
+
+  it("starts the same work anew only when `again` says so", async () => {
+    await put("a.docx");
+    for (const again of ["false", "false", "true"]) await act({ files: "a.docx", to: "pdf", again });
+    const [first, second, third] = api.starts.map(({ key }) => key);
+    expect(second).toBe(first);
+    expect(third).not.toBe(first);
+  });
+
+  it("takes options as lines, or as JSON for a text with two lines", async () => {
+    await put("a.pdf");
+    const run = (options: string) => act({ tool: "add-watermark", files: "a.pdf", options });
+    await run("text = Draft = not final\n\ncolor=red");
+    await run('{"text": "First line\\nsecond line", "color": "red"}');
+    expect(api.starts.map(({ options }) => options)).toMatchObject([
+      { text: "Draft = not final", color: "red" },
+      { text: "First line\nsecond line", color: "red" },
+    ]);
+  });
+
+  it("runs tools with a second file, with all files in one job, and with a link", async () => {
+    await put("film.mp4", "film.srt", "1.png", "2.png", "book.pdf");
+    await act({ tool: "add-subtitles", files: "film.mp4", "file-fields": "subtitles=film.srt" });
+    const album = await act({ files: "*.png", to: "pdf", together: "true", "output-dir": "album.v2" });
+    expect(album.paths).toEqual(["album.v2/1.pdf"]);
+    await act({ files: "https://example.com/letter.docx", to: "pdf" });
+    expect(api.starts.map(({ files }) => files)).toEqual([
+      [
+        ["file", "film.mp4"],
+        ["subtitles", "film.srt"],
+      ],
+      [
+        ["files", "1.png"],
+        ["files", "2.png"],
+      ],
+      [["file", "https://example.com/letter.docx"]],
+    ]);
+    expect((await act({ tool: "split-pdf", files: "book.pdf" })).paths).toEqual(["novitora-output/book.zip"]);
+    const { paths } = await act({ tool: "split-pdf", files: "book.pdf", each: "true", "output-dir": "pages" });
+    expect(paths).toEqual(["pages/book-1.pdf", "pages/book-2.pdf", "pages/book-3.pdf"]);
+  });
+
+  it("gives what a tool finds only to later steps, because others can read the log", async () => {
+    await put("plan.pdf");
+    const { exit, log, json, summary } = await act({ tool: "file-info", files: "plan.pdf" });
+    expect({ exit, data: json[0].data }).toEqual({ exit: 0, data: { format: "pdf", title: "Our secret plan" } });
+    expect(log + summary).not.toContain("secret");
+  });
+});
+
+describe("a run that fails", () => {
+  it("does the other files, fails, and says why where people look", async () => {
+    await put("bad.docx", "good.docx");
+    const { exit, log, paths, summary } = await act({ files: "*.docx", to: "pdf" });
+    expect({ exit, paths }).toEqual({ exit: 1, paths: ["novitora-output/good.pdf"] });
+    expect(log).toContain("::error title=Novitora::bad.docx: The file is damaged. 1 of 2 files done, 1 failed.\n");
+    expect(summary).toContain("<tr><td>bad.docx</td><td>The file is damaged.</td><td>failed</td></tr>");
+  });
+
+  it("refuses a wrong input before anything is sent", async () => {
+    await put("a.docx", "a.pdf");
+    const slips: [inputs: Record<string, string>, message: string][] = [
+      [{ files: "a.docx", to: "pdf", "api-key": "" }, "api-key is empty. Give it a secret, such as ${{ secrets."],
+      [{ files: "a.docx", to: "pdf", "output-dir": " " }, "output-dir is empty"],
+      [{ files: "a.docx", to: "pdf", together: "yes" }, "together has to be true or false"],
+      [{ tool: "add-watermark", files: "a.pdf", options: "text=Draft\nhidden" }, "Line 2 of options is not name=value"],
+      [{ tool: "add-watermark", files: "a.pdf", options: '{"text": "hidden' }, "--options is not JSON"],
+      [{ files: "a.docx" }, "Say with --to what to make"],
+      [{ files: " \n ", to: "pdf" }, "Say which files"],
+      [{ files: "*.odt", to: "pdf" }, 'No files match "*.odt"'],
+      [{ tool: "nonsense", files: "a.docx" }, "There is no tool `nonsense`"],
+    ];
+    for (const [inputs, message] of slips) {
+      const { exit, log, paths, json } = await act(inputs);
+      expect({ inputs, exit, paths, json }).toEqual({ inputs, exit: 2, paths: [], json: [] });
+      expect(log).toContain(`::error title=Novitora::${message}`);
+      expect(log).not.toContain("hidden");
+    }
+    expect(api.starts).toHaveLength(0);
+  });
+
+  it("hides the key first of all, and tells a wrong one from a broken file", async () => {
+    await put("a.docx");
+    const { exit, log } = await act({ files: "a.docx", to: "pdf", "api-key": "nvt_live_eu_100%wrong" });
+    expect({ exit, first: log.split("\n")[0] }).toEqual({ exit: 3, first: "::add-mask::nvt_live_eu_100%25wrong" });
+    expect(log.split("nvt_live")).toHaveLength(2);
+    expect(log).toContain("The key is not right.");
+  });
+
+  it("stops when the run is cancelled", async () => {
+    await put("a.docx");
+    // As soon as the action listens for it.
+    const cancel = "process.on('newListener',(e)=>e==='SIGINT'&&setImmediate(()=>process.emit(e)))";
+    const { exit, log } = await act(
+      { files: "a.docx", to: "pdf" },
+      { NODE_OPTIONS: `--import=data:text/javascript,${cancel}` },
+    );
+    expect({ exit, log }).toEqual({ exit: 130, log: expect.stringContaining("stopped") });
+  });
+});
+
+describe("words from outside", () => {
+  it("sends the key to no address that another step left in the environment", async () => {
+    await put("a.docx");
+    const elsewhere = { NOVITORA_BASE_URL: "http://127.0.0.1:1" };
+    expect((await act({ files: "a.docx", to: "pdf" }, elsewhere)).paths).toEqual(["novitora-output/a.pdf"]);
+    const { exit, log } = await act({ files: "a.docx", to: "pdf", "base-url": "" }, elsewhere);
+    expect({ exit, log }).toEqual({ exit: 2, log: expect.stringContaining("base-url is empty") });
+    const half = await act({ files: "a.docx", to: "pdf", "base-url": "api.example.com" }, elsewhere);
+    expect(half).toMatchObject({ exit: 2, log: expect.stringContaining("base-url has to be a whole address") });
+  });
+
+  it("sends the key of an API in the user's own network not to ours", async () => {
+    await put("a.docx");
+    const self = { "api-key": "nvt_live_self_mock", "base-url": "https://api.novitora.com" };
+    // Through a proxy that nobody is behind, so that not even a failure of this test sends anything.
+    const { exit, log } = await act({ files: "a.docx", to: "pdf", ...self }, { HTTPS_PROXY: "http://127.0.0.1:1" });
+    expect({ exit, log }).toEqual({ exit: 2, log: expect.stringContaining("your own network") });
+  });
+
+  it("never reads an input as a flag", async () => {
+    await put("a.docx");
+    const other = "--no-wait";
+    expect((await act({ files: `${other}\na.docx`, to: "pdf" })).log).toMatch(
+      /::error title=Novitora::No file at .*--no-wait/,
+    );
+    expect((await act({ tool: other, files: "a.docx", to: "pdf" })).exit).toBe(2);
+    expect((await act({ files: "a.docx", to: other })).exit).toBe(2);
+    expect((await act({ files: "a.docx", to: "pdf", options: other })).exit).toBe(2);
+    expect((await act({ files: "a.docx", to: "pdf", "file-fields": other })).exit).toBe(2);
+    expect((await act({ files: "a.docx", to: "pdf", "output-dir": "--help" })).paths).toEqual(["--help/a.pdf"]);
+    expect(api.starts).toHaveLength(1);
+  });
+
+  it.skipIf(isWindows)("lets no file name give the runner a command or put HTML on the page", async () => {
+    await put("x\n::error title=Fake::a.docx", "::set-output name=json::b.docx", "c##[add-mask]d.docx");
+    await put("bad\n::stop-commands::##[debug]e.docx", "<img src=x>|`f`.docx");
+    await put("in\n/etc/g.docx");
+    const { log, summary, paths } = await act({ files: "*.docx\n*/etc/*.docx", to: "pdf" });
+    expect(paths).toHaveLength(5);
+    expect(paths).toContain("novitora-output/in /etc/g.pdf");
+    // How the runner finds commands: ActionCommand.cs in github.com/actions/runner.
+    expect(log.split("\n").filter((line) => /^\s*::|##\[/.test(line))).toEqual([
+      `::add-mask::${KEY}`,
+      "::error title=Novitora::bad%0A::stop-commands::##[debug]e.docx: The file is damaged. 5 of 6 files done, 1 failed.",
+    ]);
+    expect(summary).toContain("&#60;img src=x&#62;|`f`.docx");
+    expect(summary).not.toContain("<img");
+  });
+
+  it("keeps the summary short enough for GitHub", async () => {
+    await put(...Array.from({ length: 503 }, (_, at) => `in/${at}.docx`), "in/bad.docx", "in/notes.db");
+    const { log, summary, json } = await act({ files: "in", to: "pdf" });
+    expect(log).toContain("novitora: 1 file in in left out (.db).\n");
+    expect(json).toHaveLength(504);
+    expect(summary.match(/<tr>/g)).toHaveLength(502);
+    expect(summary).toContain("</th></tr>\n<tr><td>in/bad.docx</td>");
+    expect(summary).toContain("<tr><td>and 4 more</td></tr>");
+    expect(await readdir(join(workspace, "novitora-output"))).toHaveLength(503);
+  });
+});

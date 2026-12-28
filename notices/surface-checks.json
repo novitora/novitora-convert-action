@@ -35,8 +35,20 @@
     "requiredFromChannel": ["sourceHeaderLines"]
   },
   {
+    "headerDir": "dist",
+    "extensions": [".mjs"],
+    "requiredSubstrings": ["SPDX-License-Identifier: MIT"],
+    "requiredFromChannel": ["sourceHeaderLines"]
+  },
+  {
+    "headerDir": "src",
+    "extensions": [".ts"],
+    "requiredSubstrings": ["SPDX-License-Identifier: MIT"],
+    "requiredFromChannel": ["sourceHeaderLines"]
+  },
+  {
     "headerDir": "test",
-    "extensions": [".sh", ".mjs"],
+    "extensions": [".ts"],
     "requiredSubstrings": ["SPDX-License-Identifier: MIT"],
     "requiredFromChannel": ["sourceHeaderLines"]
   }

@@ -14,18 +14,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  scripts:
-    name: Scripts against a mock API
+  check:
+    name: Check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - run: test/run.sh
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run lint
+      - run: npm run typecheck
+      - name: dist/ is what src/ and the pinned command line make
+        run: npm run build:check
       - name: Ownership notices and source headers are intact
-        run: |
-          node scripts/check-ownership-notices.mjs --verify-vendored notices/ownership-notice.json --repo-dir . --checks notices/surface-checks.json
-          node scripts/check-headers.mjs --check
+        run: npm run notices:check
 
   action:
     name: Action on ${{ matrix.os }} against a mock API
@@ -33,18 +39,28 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm test
       - run: scripts/start-mock-api.sh
       - uses: ./ # zizmor: ignore[self-repository] tests the checked-out commit; `$/` for a root action is unconfirmed
         id: convert
         with:
           files: test/samples/*.docx
           to: pdf
-          api-key: ak_mock
+          api-key: nvt_live_eu_mock
+          base-url: ${{ env.MOCK_API }}
       - name: The outputs list the converted file
         env:
           PATHS: ${{ steps.convert.outputs.paths }}

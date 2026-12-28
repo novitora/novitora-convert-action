@@ -1,11 +1,11 @@
 # Novitora Convert GitHub Action
 
-> Official composite GitHub Action (`novitora/novitora-convert-action`) for converting files in workflows via the Novitora file conversion API (`https://api.novitora.com/v1`), published by Uptraff Ltd (`https://novitora.com`).
+> Official GitHub Action (`novitora/novitora-convert-action`) that converts, compresses, merges, splits and edits files in workflows with the Novitora API (`https://api.novitora.com/v1`), published by Uptraff Ltd (`https://novitora.com`).
 
 ## Documentation and Key Files
 
-- [README.md](README.md): workflow examples, inputs, outputs, security model, and versioning
-- [action.yml](action.yml): GitHub Action metadata, inputs, outputs, and composite steps
+- [README.md](README.md): workflow examples, inputs, outputs, costs, security, and what is new since 1.0
+- [action.yml](action.yml): GitHub Action metadata, inputs, and outputs
 - [AGENTS.md](AGENTS.md): repository rules, commands, code layout, and AI coding assistant guidance
 - [LICENSE](LICENSE): MIT License covering the action software and associated documentation files in this repository
 - [NOTICE](NOTICE): legal ownership notice and MIT vs. hosted-service scope boundary

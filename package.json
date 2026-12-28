@@ -1,0 +1,29 @@
+{
+  "name": "novitora-convert-action",
+  "version": "0.0.0",
+  "private": true,
+  "description": "GitHub Action that runs the tools of the Novitora API on files in a workflow.",
+  "license": "MIT",
+  "author": "Uptraff Ltd <api@novitora.com>",
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:check": "npm run build && git diff --exit-code --stat dist",
+    "lint": "biome check .",
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "vitest run",
+    "headers:write": "node scripts/check-headers.mjs --write",
+    "notices:check": "node scripts/check-ownership-notices.mjs --verify-vendored notices/ownership-notice.json --repo-dir . --checks notices/surface-checks.json && node scripts/check-headers.mjs --check"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@types/node": "^24.10.0",
+    "esbuild": "0.28.2",
+    "novitora": "1.1.0",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}
