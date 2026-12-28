@@ -35,11 +35,15 @@ jobs:
 
   action:
     name: Action on ${{ matrix.os }} against a mock API
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.machine || matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
+        include:
+          # The same macOS on an Intel Mac. GitHub often has none of the others free, and then the job ends without a start.
+          - os: macos-latest
+            machine: macos-26-intel
     defaults:
       run:
         shell: bash
