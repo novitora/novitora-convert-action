@@ -155,22 +155,9 @@ A link is read anew in each run, so it costs again. So does every file with `aga
 
 It runs on Linux, macOS and Windows. A runner of your own has to be version 2.327.1 or later.
 
-## From 1.0
-
-That release speaks our old API, which is gone.
-
-| In 1.0                                | Since 1.1                                                                     |
-| ------------------------------------- | ----------------------------------------------------------------------------- |
-| `resizeWidth=1600` in `options`       | `width=1600`; `npx novitora tools convert --to webp` lists the names          |
-| `cli-version`                         | Gone: the action brings its own command                                       |
-| All results in one folder             | The folders that a pattern found are kept, as in `novitora-output/2026/a.pdf` |
-| `input`, `output`, `fileId` in `json` | `inputs`, `outputs`, `job_id`; the whole list stands above                    |
-
-You need a key that begins with `nvt_`. Make one on your [API keys page](https://novitora.com/account/api-keys).
-
 ## Versions
 
-`@v1` follows the latest 1.x release. From 1.1 on, what breaks a workflow gets a new first number.
+`@v1` follows the latest 1.x release. What breaks a workflow gets a new first number.
 
 ## Support
 
