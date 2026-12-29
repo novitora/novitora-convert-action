@@ -196,14 +196,28 @@ describe("a run that fails", () => {
       [{ files: " \n ", to: "pdf" }, "Say which files"],
       [{ files: "*.odt", to: "pdf" }, 'No files match "*.odt"'],
       [{ tool: "nonsense", files: "a.docx" }, "There is no tool `nonsense`"],
+      [{ files: "a.docx", to: "pdf", options: "qualty=7" }, "convert has no option"],
     ];
     for (const [inputs, message] of slips) {
-      const { exit, log, paths, json } = await act(inputs);
-      expect({ inputs, exit, paths, json }).toEqual({ inputs, exit: 2, paths: [], json: [] });
+      const { exit, log, paths, json, summary } = await act(inputs);
+      expect({ inputs, exit, paths, json, summary }).toEqual({ inputs, exit: 2, paths: [], json: [], summary: "" });
       expect(log).toContain(`::error title=Novitora::${message}`);
       expect(log).not.toContain("hidden");
     }
     expect(api.starts).toHaveLength(0);
+  });
+
+  it("lists jobs only, also when a tool without files fails", async () => {
+    const speech = { tool: "make-speech", options: "text=It is ready.", to: "mp3" };
+    // Nothing answers, so there is no job.
+    const none = await act({ ...speech, "base-url": "http://127.0.0.1:9" });
+    expect(none).toMatchObject({ json: [], summary: "" });
+    expect(none.exit).not.toBe(0);
+    expect(none.log).toMatch(/::error title=Novitora::(?!make-speech)/);
+    // The key is refused when the job starts: that is one that failed.
+    const refused = await act({ ...speech, "api-key": "nvt_live_eu_wrong" });
+    expect(refused).toMatchObject({ exit: 3, json: [{ inputs: [], job_id: null }] });
+    expect(refused.summary).toContain("The key is not right.");
   });
 
   it("hides the key first of all, and tells a wrong one from a broken file", async () => {

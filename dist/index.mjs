@@ -661,8 +661,8 @@ var require_parse = __commonJS({
       }
       return value;
     };
-    var syntaxError = (type, char) => {
-      return `Missing ${type}: "${char}" - use "\\\\${char}" to match literal characters`;
+    var syntaxError = (type2, char) => {
+      return `Missing ${type2}: "${char}" - use "\\\\${char}" to match literal characters`;
     };
     var splitTopLevel = (input2) => {
       const parts = [];
@@ -980,12 +980,12 @@ var require_parse = __commonJS({
         state.start++;
         return true;
       };
-      const increment = (type) => {
-        state[type]++;
-        stack.push(type);
+      const increment = (type2) => {
+        state[type2]++;
+        stack.push(type2);
       };
-      const decrement = (type) => {
-        state[type]--;
+      const decrement = (type2) => {
+        state[type2]--;
         stack.pop();
       };
       const push = (tok) => {
@@ -1013,7 +1013,7 @@ var require_parse = __commonJS({
         tokens.push(tok);
         prev = tok;
       };
-      const extglobOpen = (type, value2) => {
+      const extglobOpen = (type2, value2) => {
         const token = { ...EXTGLOB_CHARS[value2], conditions: 1, inner: "" };
         token.prev = prev;
         token.parens = state.parens;
@@ -1022,7 +1022,7 @@ var require_parse = __commonJS({
         token.tokensIndex = tokens.length;
         const output = (opts.capture ? "(" : "") + token.open;
         increment("parens");
-        push({ type, value: value2, output: state.output ? "" : ONE_CHAR });
+        push({ type: type2, value: value2, output: state.output ? "" : ONE_CHAR });
         push({ type: "paren", extglob: true, value: advance(), output });
         extglobs.push(token);
       };
@@ -1032,16 +1032,16 @@ var require_parse = __commonJS({
         const analysis = analyzeRepeatedExtglob(body, opts);
         if ((token.type === "plus" || token.type === "star") && analysis.risky) {
           const safeOutput = analysis.safeOutput ? (token.output ? "" : ONE_CHAR) + (opts.capture ? `(${analysis.safeOutput})` : analysis.safeOutput) : void 0;
-          const open2 = tokens[token.tokensIndex];
-          open2.type = "text";
-          open2.value = literal;
-          open2.output = safeOutput || utils.escapeRegex(literal);
+          const open3 = tokens[token.tokensIndex];
+          open3.type = "text";
+          open3.value = literal;
+          open3.output = safeOutput || utils.escapeRegex(literal);
           for (let i = token.tokensIndex + 1; i < tokens.length; i++) {
             tokens[i].value = "";
             tokens[i].output = "";
             delete tokens[i].suffix;
           }
-          state.output = token.output + open2.output;
+          state.output = token.output + open3.output;
           state.backtrack = true;
           push({ type: "paren", extglob: true, value, output: "" });
           decrement("parens");
@@ -1261,15 +1261,15 @@ var require_parse = __commonJS({
         }
         if (value === "{" && opts.nobrace !== true) {
           increment("braces");
-          const open2 = {
+          const open3 = {
             type: "brace",
             value,
             output: "(",
             outputIndex: state.output.length,
             tokensIndex: state.tokens.length
           };
-          braces.push(open2);
-          push(open2);
+          braces.push(open3);
+          push(open3);
           continue;
         }
         if (value === "}") {
@@ -1810,10 +1810,10 @@ var require_picomatch2 = __commonJS({
 // src/main.ts
 import { randomUUID as randomUUID2 } from "node:crypto";
 import { appendFileSync } from "node:fs";
-import { isAbsolute as isAbsolute2, relative as relative2, sep as sep4 } from "node:path";
+import { isAbsolute as isAbsolute2, relative as relative2, sep as sep5 } from "node:path";
 
 // node_modules/novitora/dist/program.js
-import { dirname as dirname7 } from "node:path";
+import { dirname as dirname8 } from "node:path";
 
 // node_modules/novitora/node_modules/@novitora/sdk/dist/esm/node.js
 import { randomBytes } from "node:crypto";
@@ -1832,6 +1832,8 @@ var NovitoraError = class extends Error {
   name = "NovitoraError";
   /** The job this error is about, when one had already started. It goes on without you: `wait(job)` picks it up. */
   job;
+  /** The same for a batch: `batches.wait(batch)` picks it up. */
+  batch;
   /**
    * The repeat key of the call that failed, yours or the one the library made. Nobody can tell whether a lost answer
    * stood for a job: make the same call again with this `idempotencyKey`, and it is done and paid once.
@@ -1860,7 +1862,7 @@ var APIError = class _APIError extends NovitoraError {
   name = "APIError";
   /** The HTTP status. */
   status;
-  /** For programs, such as `unknown_option`. A code never changes its meaning; new ones can appear. */
+  /** For programs, such as `unknown_option`. New codes can appear. */
   code;
   /** The field the error is about. */
   param;
@@ -2127,7 +2129,7 @@ var env = (name) => {
 };
 
 // node_modules/novitora/node_modules/@novitora/sdk/dist/esm/version.js
-var VERSION = "1.4.0";
+var VERSION = "1.7.0";
 
 // node_modules/novitora/node_modules/@novitora/sdk/dist/esm/transport.js
 var DEFAULT_BASE_URL = "https://api.novitora.com";
@@ -2137,6 +2139,7 @@ var LONGEST_TIMER_MS = 2 ** 31 - 1;
 var TRIES = 3;
 var LONGEST_PAUSE_SECONDS = 60;
 var PAUSES_SECONDS = [1, 4, 8, 15, 30];
+var PATIENCE_MS = 5 * 6e4;
 var SLOWEST_BYTES_PER_MS = 16;
 var warned = /* @__PURE__ */ new Set();
 var CLIENT_OPTIONS = {
@@ -2271,11 +2274,11 @@ var Transport = class {
    * `read` that takes its time (a download) calls `opened()` first, which ends the time limit. It hears how many tries
    * it took to get here.
    */
-  send(call, options, read) {
+  send(call, options, read2) {
     const key = call.takesKey ? repeatKeyOf(options) : void 0;
-    return keyed(key, () => this.tries(call, options, read, key));
+    return keyed(key, () => this.tries(call, options, read2, key));
   }
-  async tries(call, options, read, key) {
+  async tries(call, options, read2, key) {
     checkRequestOptions(options);
     const { url, own } = this.address(call);
     const body = call.body ?? (call.json === void 0 ? void 0 : JSON.stringify(call.json));
@@ -2291,6 +2294,7 @@ var Transport = class {
     const limit = Math.min(usual2 + (call.hold ?? 0) * 1e3 + (call.body?.size ?? 0) / SLOWEST_BYTES_PER_MS, LONGEST_TIMER_MS);
     const tries = this.repeats(options) ? TRIES : 1;
     const always = call.takesKey || (call.repeat ?? "always") === "always";
+    const began = performance.now();
     for (let tried = 1; ; tried++) {
       if (options.signal?.aborted)
         throw new AbortError();
@@ -2312,12 +2316,16 @@ var Transport = class {
         if (own)
           this.warn(call, response.headers);
         if (response.ok)
-          return await read(response, opened, tried);
+          return await read2(response, opened, tried);
         const answer = await readAnswer(response).catch(() => void 0);
         if (response.status === 404 && call.method === "DELETE" && tried > 1)
           return void 0;
-        const again = didNothing(response.status) || isBroken(response.status) && always;
-        if (tried < tries && again)
+        const isRefused2 = didNothing(response.status);
+        const wait = retryAfterSeconds(response.headers);
+        if (isRefused2 && call.patient && tries > 1 && wait !== void 0)
+          tried = performance.now() - began + wait * 1e3 < PATIENCE_MS ? tried - 1 : tries;
+        const again2 = isRefused2 || isBroken(response.status) && always;
+        if (tried < tries && again2)
           pause = pauseBefore(tried, response.headers);
         if (pause === void 0)
           throw APIError.from(response.status, answer, response.headers);
@@ -2401,203 +2409,11 @@ var uploadKey = async (key, field, place) => {
   return `sdk-${Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
 };
 
-// node_modules/novitora/node_modules/@novitora/sdk/dist/esm/download.js
-var SILENCE_MS = 6e4;
-var PROGRESS = 64 * 1024;
-var nameIn = (header) => {
-  const encoded = header?.match(/filename\*\s*=\s*utf-8''([^;]+)/i)?.[1];
-  if (encoded) {
-    try {
-      return decodeURIComponent(encoded.trim());
-    } catch {
-    }
-  }
-  return header?.match(/filename\s*=\s*"([^"]*)"/i)?.[1] ?? header?.match(/filename\s*=\s*([^;"]+)/i)?.[1]?.trim();
-};
-var Download = class {
-  name;
-  size;
-  contentType;
-  stream;
-  isZip;
-  constructor(name, size, contentType, stream, isZip = false) {
-    this.name = name;
-    this.size = size;
-    this.contentType = contentType;
-    this.stream = stream;
-    this.isZip = isZip;
-  }
-  async blob() {
-    return new Response(this.stream, { headers: { "content-type": this.contentType ?? "" } }).blob();
-  }
-  async bytes() {
-    return new Uint8Array(await new Response(this.stream).arrayBuffer());
-  }
-  async text() {
-    return new Response(this.stream).text();
-  }
-};
-var placeOf = async (client, source, options) => {
-  let thing;
-  if (typeof source !== "string")
-    thing = source;
-  else if (source.startsWith("job_")) {
-    thing = await client.json({ method: "GET", path: `/v1/jobs/${segment(source)}` }, options);
-  } else
-    thing = await client.json({ method: "GET", path: `/v1/files/${segment(source)}` }, options);
-  const isJob = "outputs" in thing;
-  if (isJob) {
-    const job = thing;
-    if (job.status === "succeeded" && job.output_count === 0) {
-      throw new NovitoraError(`The job ${job.id} made no file. What it found is in \`data\`.`);
-    }
-    const results = job.outputs.filter((file2) => file2.label === null);
-    const call2 = job.download_url ? { method: "GET", path: job.download_url, auth: false } : { method: "GET", path: `/v1/jobs/${segment(job.id)}/content` };
-    return { call: call2, file: results.length === 1 ? results[0] : void 0 };
-  }
-  const file = thing;
-  const call = file.url ? { method: "GET", path: file.url, auth: false } : { method: "GET", path: `/v1/files/${segment(file.id)}/content` };
-  return { call, file };
-};
-var notTheResult = (why) => new NovitoraError(`This is not the result: ${why}.`);
-var download = async (client, source, options) => {
-  const { call, file } = await placeOf(client, source, options);
-  const plain = { ...call, headers: { "accept-encoding": "identity" } };
-  const open2 = (from, mark, own = options) => client.send(from === 0 ? plain : { ...plain, headers: { ...plain.headers, range: `bytes=${from}-`, ...mark ? { "if-range": mark } : {} } }, own, async (response, opened, before) => {
-    opened();
-    tried = Math.max(tried, before);
-    return response;
-  });
-  let size = file?.size ?? null;
-  let strong = null;
-  let packed = false;
-  let reader;
-  let received = 0;
-  let since = 0;
-  let tried = 1;
-  let skip = 0;
-  const check = ({ status, headers }) => {
-    const tag = headers.get("etag");
-    if (received > 0) {
-      if (tag !== strong)
-        throw new NovitoraError("The file changed while it was being downloaded.");
-      skip = status === 206 ? 0 : received;
-      if (status !== 206)
-        return;
-      const [, start, whole] = headers.get("content-range")?.match(/^bytes (\d+)-\d+\/(\d+)?/) ?? [];
-      if (Number(start) !== received)
-        throw new NovitoraError("The server sent another part of the file than asked for.");
-      if (whole)
-        size ??= Number(whole);
-      if (size === null)
-        throw new NovitoraError("The server does not say how much of the file is missing.");
-      return;
-    }
-    packed = /\S/.test((headers.get("content-encoding") ?? "").replace(/identity/i, ""));
-    const length = headers.get("content-length");
-    const told = length !== null && !packed ? Number(length) : null;
-    size ??= told;
-    if (!file && /^text\/html\b/i.test(headers.get("content-type") ?? ""))
-      throw notTheResult("a web page came instead of the files");
-    if (told !== null && told !== size)
-      throw notTheResult(`${told} bytes came, and it has ${size}`);
-    strong = tag && !tag.startsWith("W/") ? tag : null;
-  };
-  const take = async (response) => {
-    try {
-      check(response);
-    } catch (error) {
-      await response.body?.cancel().catch(() => {
-      });
-      throw error;
-    }
-    reader = response.body?.getReader();
-    since = received;
-  };
-  const first = await open2(0, null);
-  await take(first);
-  const askAgain = async (cause) => {
-    for (let last2 = cause; ; ) {
-      if (options.signal?.aborted)
-        throw new AbortError();
-      const answer = last2 instanceof APIError ? last2 : void 0;
-      const pause = answer && !answer.retryable ? void 0 : pauseBefore(tried, answer?.headers);
-      const lost = packed || received > 0 && !strong || !client.repeats(options);
-      if (lost || tried >= TRIES || pause === void 0) {
-        throw last2 instanceof NovitoraError ? last2 : new APIConnectionError("The download broke off.", { cause: last2 });
-      }
-      await sleep(pause, options.signal);
-      tried++;
-      try {
-        return await open2(received, strong, { ...options, retries: false });
-      } catch (error) {
-        last2 = error;
-      }
-    }
-  };
-  const readOn = async () => {
-    for (; ; ) {
-      let timer;
-      try {
-        const silence = new Promise((_, reject) => {
-          timer = setTimeout(() => reject(new Error("no bytes came for a minute")), SILENCE_MS);
-        });
-        const part = reader ? await Promise.race([reader.read(), silence]) : { done: true, value: void 0 };
-        if (part.done) {
-          const missing = Math.max(skip, (size ?? 0) - received);
-          if (missing > 0)
-            throw new Error(`${missing} bytes are missing`);
-          return void 0;
-        }
-        let bytes = part.value;
-        if (skip > 0) {
-          const cut = Math.min(skip, bytes.length);
-          skip -= cut;
-          bytes = bytes.subarray(cut);
-        }
-        if (bytes.length === 0)
-          continue;
-        received += bytes.length;
-        if (size !== null && received > size)
-          throw notTheResult(`more than its ${size} bytes came`);
-        if (received - since >= PROGRESS)
-          tried = 1;
-        return bytes;
-      } catch (cause) {
-        await reader?.cancel().catch(() => {
-        });
-        if (cause instanceof NovitoraError)
-          throw cause;
-        await take(await askAgain(cause));
-      } finally {
-        clearTimeout(timer);
-      }
-    }
-  };
-  const stream = new ReadableStream({
-    async pull(controller) {
-      const bytes = await readOn();
-      if (bytes)
-        controller.enqueue(bytes);
-      else
-        controller.close();
-    },
-    async cancel(reason) {
-      await reader?.cancel(reason);
-    }
-  }, { highWaterMark: 0 });
-  const type = first.headers.get("content-type");
-  const isZip = !file && /^application\/zip\b/i.test(type ?? "");
-  const unnamed = isZip ? "result.zip" : "result";
-  const given = file?.name ?? nameIn(first.headers.get("content-disposition")) ?? unnamed;
-  const safe = given.split(/[\\/]/).pop();
-  return new Download(!safe || safe === "." || safe === ".." ? unnamed : safe, size, type, stream, isZip);
-};
-
 // node_modules/novitora/node_modules/@novitora/sdk/dist/esm/files.js
 var REFERENCE = /^(https?:\/\/|data:|[a-z]+_[A-Za-z0-9]+$)/i;
 var ONE_REQUEST = 20 * 1024 * 1024;
 var AT_ONCE = 4;
+var MOST_JOBS = 1e3;
 var limiter = (places) => {
   let free = places;
   const waiting = /* @__PURE__ */ new Set();
@@ -2650,6 +2466,10 @@ var referenceOf = (value, field) => {
 };
 var isFile = (value) => value instanceof Blob || value instanceof ArrayBuffer || ArrayBuffer.isView(value) || typeof value.blob === "function";
 var lastPart = (path2) => path2.split(/[\\/]/).pop() || "file";
+var checkAnswer = (value, field) => {
+  if (typeof Response !== "undefined" && value instanceof Response && !value.ok)
+    throw new NovitoraError(`The Response in \`${field}\` has the status ${value.status}.`);
+};
 var openFile = async (value, field) => {
   if (value instanceof Blob) {
     const { name } = value;
@@ -2659,8 +2479,7 @@ var openFile = async (value, field) => {
     return { blob: new Blob([value]), name: "file" };
   }
   if (typeof Response !== "undefined" && value instanceof Response) {
-    if (!value.ok)
-      throw new NovitoraError(`The Response in \`${field}\` has the status ${value.status}.`);
+    checkAnswer(value, field);
     let name = "file";
     try {
       name = lastPart(decodeURIComponent(new URL(value.url).pathname));
@@ -2688,9 +2507,9 @@ ${value}\r
 `]));
       continue;
     }
-    const type = /^[\w.+-]+\/[\w.+-]+$/.test(value.blob.type) ? value.blob.type : "application/octet-stream";
+    const type2 = /^[\w.+-]+\/[\w.+-]+$/.test(value.blob.type) ? value.blob.type : "application/octet-stream";
     const start = `${head}; filename="${quoted(value.name)}"\r
-Content-Type: ${type}\r
+Content-Type: ${type2}\r
 \r
 `;
     pieces.push(new Blob([start]), value.blob, new Blob(["\r\n"]));
@@ -2703,16 +2522,38 @@ Content-Type: ${type}\r
     return whole;
   return form(await Promise.all(pieces.map((piece) => piece.arrayBuffer())));
 };
-var sendFile = async (client, file, key, limit, options) => {
+var forEach = async (all, signal, work2) => {
+  const stop2 = new AbortController();
+  const both = signal ? AbortSignal.any([signal, stop2.signal]) : stop2.signal;
+  let failure;
+  const waiting = all.values();
+  const worker = async () => {
+    for (const one of waiting) {
+      if (stop2.signal.aborted)
+        return;
+      try {
+        await work2(one, both);
+      } catch (error) {
+        failure ??= error;
+        stop2.abort();
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: AT_ONCE }, worker));
+  if (failure !== void 0)
+    throw failure;
+};
+var sendFile = async (client, file, key, limit, options, patient = false) => {
   const { blob, name } = file;
   const own = { ...options, idempotencyKey: key };
   if (blob.size <= ONE_REQUEST) {
     const body = await formOf([["file", file]]);
-    const call = { method: "POST", path: "/v1/files", body, headers: { "content-type": body.type }, takesKey: true };
+    const headers = { "content-type": body.type };
+    const call = { method: "POST", path: "/v1/files", body, headers, takesKey: true, patient };
     return limit(() => client.json(call, own), options.signal);
   }
-  const ask = () => client.json({ method: "POST", path: "/v1/files/start-upload", json: { name, size: blob.size }, takesKey: true }, own);
-  let uploaded = await ask();
+  const ask2 = () => client.json({ method: "POST", path: "/v1/files/start-upload", json: { name, size: blob.size }, takesKey: true, patient }, own);
+  let uploaded = await ask2();
   for (let round = 1; uploaded.upload; round++) {
     const { parts, headers } = uploaded.upload;
     const missing = parts.filter((part) => !part.received);
@@ -2747,46 +2588,52 @@ var sendFile = async (client, file, key, limit, options) => {
       return client.json({ method: "GET", path: `/v1/files/${uploaded.id}` }, options);
     if (round >= 5)
       throw new NovitoraError("The addresses for this upload ran out again and again: the connection is too slow.");
-    uploaded = await ask();
+    uploaded = await ask2();
   }
   return uploaded;
 };
-var prepareInput = async (client, input2, key, limit, options) => {
+var lookAt = (input2, entry = "") => {
   const json = {};
   const local2 = [];
   let named = 0;
-  const look = (value, field, place, put) => {
-    const wantsFile = field === "file" || field === "files" || field === "subtitles";
+  const look = (value, name, place, isMany, put) => {
+    const wantsFile = name === "file" || name === "files" || name === "subtitles";
     if (typeof value !== "object" && !(wantsFile && isText(value) && value) || value === null)
       return value;
-    const reference = referenceOf(value, field);
+    const field = `${entry}${name}`;
+    const spot = isMany ? `${field}[${place}]` : field;
+    const reference = referenceOf(value, spot);
     if (reference !== void 0) {
       named++;
       return reference;
     }
     if (!isFile(value)) {
       if (wantsFile)
-        throw new NovitoraError(`\`${field}\` is no file: give a link, an id, a job, a Blob, bytes, a Response, or fromPath("…").`);
+        throw new NovitoraError(`\`${spot}\` is no file: give a link, an id, a job, a Blob, bytes, a Response, or fromPath("…").`);
       return value;
     }
-    local2.push({ field, place, value, put });
+    local2.push({ field, place, spot, value, put });
     return void 0;
   };
-  for (const [field, value] of Object.entries(input2)) {
+  for (const [name, value] of Object.entries(input2)) {
     if (Array.isArray(value)) {
       const list = [];
-      json[field] = list;
+      json[name] = list;
       value.forEach((one, place) => {
-        list[place] = look(one, field, place, (id) => {
+        list[place] = look(one, name, place, true, (id) => {
           list[place] = id;
         });
       });
     } else {
-      json[field] = look(value, field, 0, (id) => {
-        json[field] = id;
+      json[name] = look(value, name, 0, false, (id) => {
+        json[name] = id;
       });
     }
   }
+  return { json, local: local2, named };
+};
+var prepareInput = async (client, input2, key, limit, options) => {
+  const { json, local: local2, named } = lookAt(input2);
   if (local2.length === 0)
     return { json };
   const files = await Promise.all(local2.map(async (one) => ({ ...one, opened: await openFile(one.value, one.field) })));
@@ -2804,21 +2651,59 @@ var prepareInput = async (client, input2, key, limit, options) => {
     }
     return { body: await formOf(fields) };
   }
-  const stop2 = new AbortController();
-  const signal = options.signal ? AbortSignal.any([options.signal, stop2.signal]) : stop2.signal;
-  let failure;
-  await Promise.all(files.map(async ({ field, place, opened, put }) => {
-    try {
-      const own = { ...options, signal };
-      put((await sendFile(client, opened, await uploadKey(key, field, place), limit, own)).id);
-    } catch (error) {
-      failure ??= error;
-      stop2.abort();
-    }
-  }));
-  if (failure !== void 0)
-    throw failure;
+  await forEach(files, options.signal, async ({ field, place, opened, put }, signal) => {
+    put((await sendFile(client, opened, await uploadKey(key, field, place), limit, { ...options, signal })).id);
+  });
   return { json };
+};
+var EMPTY = "data:application/octet-stream;base64,";
+var prepareBatch = async (client, input2, key, limit, options) => {
+  const { jobs, ...beside } = input2;
+  const { json, local: local2 } = lookAt(beside);
+  if (Array.isArray(jobs)) {
+    json.jobs = jobs.map((job, place) => {
+      if (typeof job !== "object" || job === null || Array.isArray(job) || isFile(job))
+        throw new NovitoraError(`\`jobs[${place}]\` is not what one job takes, such as { file, to: "pdf" }. A list of files is \`files\`.`);
+      const entry = lookAt(job, `jobs[${place}].`);
+      local2.push(...entry.local);
+      return entry.json;
+    });
+  } else if (jobs !== void 0)
+    json.jobs = jobs;
+  if (local2.length === 0)
+    return json;
+  const most = Math.max(...[json.files, json.jobs].map((list) => Array.isArray(list) ? list.length : 0));
+  if (most > MOST_JOBS)
+    throw new NovitoraError(`A batch takes ${MOST_JOBS} files or jobs, and this one has ${most}.`);
+  const files = /* @__PURE__ */ new Map();
+  for (const one of local2)
+    files.set(one.value, [...files.get(one.value) ?? [], one]);
+  const all = [...files.values()];
+  await forEach(all, options.signal, async (places) => {
+    const { spot, value } = places[0];
+    checkAnswer(value, spot);
+    await value.check?.();
+  });
+  await forEach(all, options.signal, async (places, signal) => {
+    const { field, place, spot, value } = places[0];
+    const opened = await openFile(value, spot);
+    let id = EMPTY;
+    if (opened.blob.size > 0) {
+      const own = { ...options, signal };
+      const sending = sendFile(client, opened, await uploadKey(key, field, place), limit, own, true);
+      id = (await sending.catch((error) => Promise.reject(at(spot, opened.name, error)))).id;
+    }
+    for (const { put } of places)
+      put(id);
+  });
+  return json;
+};
+var at = (spot, name, error) => {
+  if (error instanceof InvalidRequestError) {
+    error.message = `${spot} (${name}): ${error.message}`;
+    Object.assign(error, { param: spot });
+  }
+  return error;
 };
 
 // node_modules/novitora/node_modules/@novitora/sdk/dist/esm/pages.js
@@ -2915,6 +2800,28 @@ var Jobs = class {
     return this.#client.json({ method: "GET", path: "/v1/webhook-secret" }, options);
   }
 };
+var Batches = class {
+  #client;
+  constructor(client) {
+    this.#client = client;
+  }
+  /** List batches */
+  list(query = {}, options = {}) {
+    return new Pages(this.#client, { method: "GET", path: "/v1/batches", query }, options);
+  }
+  /** Read a batch */
+  get(id, query = {}, options = {}) {
+    return this.#client.json({ method: "GET", path: `/v1/batches/${segment(id)}`, query }, options);
+  }
+  /** Delete a batch, its jobs and all their files now */
+  delete(id, options = {}) {
+    return this.#client.json({ method: "DELETE", path: `/v1/batches/${segment(id)}` }, options);
+  }
+  /** Stop a batch */
+  cancel(id, options = {}) {
+    return this.#client.json({ method: "POST", path: `/v1/batches/${segment(id)}/cancel` }, options);
+  }
+};
 var Webhooks = class {
   #client;
   constructor(client) {
@@ -2924,19 +2831,19 @@ var Webhooks = class {
   create(input2, options = {}) {
     return this.#client.json({ method: "POST", path: "/v1/webhooks", json: input2, takesKey: true }, options);
   }
-  /** List them */
+  /** List webhooks */
   list(query = {}, options = {}) {
     return new Pages(this.#client, { method: "GET", path: "/v1/webhooks", query }, options);
   }
-  /** Read one */
+  /** Read a webhook */
   get(id, options = {}) {
     return this.#client.json({ method: "GET", path: `/v1/webhooks/${segment(id)}` }, options);
   }
-  /** Change one */
+  /** Change a webhook */
   update(id, input2, options = {}) {
     return this.#client.json({ method: "PATCH", path: `/v1/webhooks/${segment(id)}`, json: input2 }, options);
   }
-  /** Remove one */
+  /** Remove a webhook */
   delete(id, options = {}) {
     return this.#client.json({ method: "DELETE", path: `/v1/webhooks/${segment(id)}` }, options);
   }
@@ -2962,11 +2869,11 @@ var Deliveries = class {
   list(query = {}, options = {}) {
     return new Pages(this.#client, { method: "GET", path: "/v1/deliveries", query }, options);
   }
-  /** Read one */
+  /** Read a delivery */
   get(id, options = {}) {
     return this.#client.json({ method: "GET", path: `/v1/deliveries/${segment(id)}` }, options);
   }
-  /** Send it again */
+  /** Send a delivery again */
   resend(id, options = {}) {
     return this.#client.json({ method: "POST", path: `/v1/deliveries/${segment(id)}/resend`, repeat: "refused" }, options);
   }
@@ -2995,13 +2902,350 @@ var Passes = class {
     return this.#client.json({ method: "DELETE", path: `/v1/passes/${segment(id)}` }, options);
   }
 };
+var Fonts = class {
+  #client;
+  constructor(client) {
+    this.#client = client;
+  }
+  /** List fonts */
+  list(query = {}, options = {}) {
+    return new Pages(this.#client, { method: "GET", path: "/v1/fonts", query }, options);
+  }
+  /** Read a font */
+  get(id, options = {}) {
+    return this.#client.json({ method: "GET", path: `/v1/fonts/${segment(id)}` }, options);
+  }
+  /** Delete a font */
+  delete(id, options = {}) {
+    return this.#client.json({ method: "DELETE", path: `/v1/fonts/${segment(id)}` }, options);
+  }
+};
 
-// node_modules/novitora/node_modules/@novitora/sdk/dist/esm/client.js
+// node_modules/novitora/node_modules/@novitora/sdk/dist/esm/wait.js
 var HOLD_SECONDS = 25;
 var GRACE_MS = 1e4;
-var PATIENCE_MS = 5 * 6e4;
-var ENDED = /* @__PURE__ */ new Set(["succeeded", "failed", "canceled"]);
-var hasEnded = (job) => ENDED.has(job.status);
+var ENDED = /* @__PURE__ */ new Set(["succeeded", "failed", "canceled", "finished"]);
+var hasEnded = (thing) => ENDED.has(thing.status);
+var JOB = {
+  kind: "jobs",
+  note: (error, job) => {
+    error.job ??= job;
+  }
+};
+var BATCH = {
+  kind: "batches",
+  note: (error, batch) => {
+    error.batch ??= batch;
+  }
+};
+var waitFor = async (client, { kind, note }, first, options, until, id = first?.id) => {
+  const { maxWait: _, onUpdate, idempotencyKey: __, ...plain } = options;
+  checkRequestOptions(plain);
+  const path2 = `/v1/${kind}/${segment(id)}`;
+  let thing = first;
+  let heard = now();
+  let failed = 0;
+  let holds2 = true;
+  try {
+    while (!thing || !hasEnded(thing)) {
+      const asked = now();
+      const left = until - asked;
+      if (thing && left <= 0)
+        return thing;
+      const hold = holds2 ? Math.max(0, Math.min(HOLD_SECONDS, Math.floor(left / 1e3) - 1)) : 0;
+      const limit = Math.min(hold * 1e3 + GRACE_MS, left);
+      let pause = 0;
+      try {
+        thing = await client.send(
+          { method: "GET", path: path2, ...hold > 0 ? { query: { wait: hold } } : {} },
+          // Sent once: the repeats are counted here. A job that nobody has read yet is read once in any case.
+          { ...plain, retries: false, timeout: thing ? limit : Math.max(limit, GRACE_MS) },
+          async (response) => {
+            pause = (retryAfterSeconds(response.headers) ?? 0) * 1e3;
+            return await readObject(response);
+          }
+        );
+        heard = now();
+        failed = 0;
+      } catch (error) {
+        if (thing && limit === left && error instanceof APITimeoutError)
+          return thing;
+        const answer = error instanceof APIError ? error : void 0;
+        const isBreak = answer ? answer.retryable : error instanceof APIConnectionError;
+        if (!isBreak || !client.repeats(plain))
+          throw error;
+        if (!answer)
+          holds2 = false;
+        failed++;
+        pause = pauseBefore(failed, answer?.headers) ?? answer?.retryAfter * 1e3;
+        const isOpen = until === Number.POSITIVE_INFINITY;
+        if ((isOpen || !thing) && now() + pause >= (isOpen ? heard + PATIENCE_MS : until))
+          throw error;
+        await sleep(Math.min(pause, Math.max(0, until - now())), options.signal);
+        continue;
+      }
+      onUpdate?.(thing);
+      if (hasEnded(thing))
+        break;
+      const rest = Math.max(pause, 1e3 - (now() - asked));
+      await sleep(Math.min(Math.max(0, rest), Math.max(0, until - now())), options.signal);
+    }
+  } catch (error) {
+    if (error instanceof NovitoraError && thing)
+      note(error, thing);
+    throw error;
+  }
+  return thing;
+};
+var now = () => performance.now();
+var deadline = (maxWait) => {
+  if (maxWait === void 0)
+    return Number.POSITIVE_INFINITY;
+  if (typeof maxWait !== "number" || !(maxWait >= 0))
+    throw new NovitoraError("maxWait is a number of milliseconds, 0 or more.");
+  return now() + maxWait;
+};
+var secondsLeft = (until) => Math.max(0, Math.floor((until - now()) / 1e3));
+
+// node_modules/novitora/node_modules/@novitora/sdk/dist/esm/batches.js
+var BatchesWithRun = class extends Batches {
+  #client;
+  #uploads;
+  constructor(client, uploads) {
+    super(client);
+    this.#client = client;
+    this.#uploads = uploads;
+  }
+  async run(tool2, input2, options = {}) {
+    const { maxWait, onUpdate, ...plain } = options;
+    const until = deadline(maxWait);
+    const batch = await this.#start(tool2, input2, plain);
+    onUpdate?.(batch);
+    return waitFor(this.#client, BATCH, batch, options, until);
+  }
+  start(tool2, input2, options = {}) {
+    return this.#start(tool2, input2, options);
+  }
+  /** Waits for a batch, given as it is or by its id, also from another program. The same rules as `run()`. */
+  async wait(batch, options = {}) {
+    const until = deadline(options.maxWait);
+    return typeof batch === "string" ? waitFor(this.#client, BATCH, void 0, options, until, batch) : waitFor(this.#client, BATCH, batch, options, until);
+  }
+  async #start(tool2, input2, options) {
+    if (typeof input2 !== "object" || input2 === null || Array.isArray(input2))
+      throw new NovitoraError("The second value is an object with `files` and the tool's options, or with `jobs`.");
+    const path2 = `/v1/batches/${segment(tool2)}`;
+    const key = repeatKeyOf(options);
+    return keyed(key, async () => {
+      const json = await prepareBatch(this.#client, input2, key, uploadLimiter(this.#uploads), options);
+      const call = { method: "POST", path: path2, takesKey: true, json, patient: true };
+      return this.#client.json(call, { ...options, idempotencyKey: key });
+    });
+  }
+};
+
+// node_modules/novitora/node_modules/@novitora/sdk/dist/esm/download.js
+var SILENCE_MS = 6e4;
+var PROGRESS = 64 * 1024;
+var nameIn = (header) => {
+  const encoded = header?.match(/filename\*\s*=\s*utf-8''([^;]+)/i)?.[1];
+  if (encoded) {
+    try {
+      return decodeURIComponent(encoded.trim());
+    } catch {
+    }
+  }
+  return header?.match(/filename\s*=\s*"([^"]*)"/i)?.[1] ?? header?.match(/filename\s*=\s*([^;"]+)/i)?.[1]?.trim();
+};
+var Download = class {
+  name;
+  size;
+  contentType;
+  stream;
+  isZip;
+  constructor(name, size, contentType, stream, isZip = false) {
+    this.name = name;
+    this.size = size;
+    this.contentType = contentType;
+    this.stream = stream;
+    this.isZip = isZip;
+  }
+  async blob() {
+    return new Response(this.stream, { headers: { "content-type": this.contentType ?? "" } }).blob();
+  }
+  async bytes() {
+    return new Uint8Array(await new Response(this.stream).arrayBuffer());
+  }
+  async text() {
+    return new Response(this.stream).text();
+  }
+};
+var placeOf = async (client, source, options) => {
+  let thing;
+  if (typeof source !== "string")
+    thing = source;
+  else if (source.startsWith("job_")) {
+    thing = await client.json({ method: "GET", path: `/v1/jobs/${segment(source)}` }, options);
+  } else if (source.startsWith("batch_")) {
+    thing = await client.json({ method: "GET", path: `/v1/batches/${segment(source)}` }, options);
+  } else
+    thing = await client.json({ method: "GET", path: `/v1/files/${segment(source)}` }, options);
+  if ("counts" in thing) {
+    const batch = thing;
+    const call2 = batch.download_url ? { method: "GET", path: batch.download_url, auth: false } : { method: "GET", path: `/v1/batches/${segment(batch.id)}/content` };
+    return { call: call2, file: void 0 };
+  }
+  const isJob = "outputs" in thing;
+  if (isJob) {
+    const job = thing;
+    if (job.status === "succeeded" && job.output_count === 0) {
+      throw new NovitoraError(`The job ${job.id} made no file. What it found is in \`data\`.`);
+    }
+    const results = job.outputs.filter((file2) => file2.label === null);
+    const call2 = job.download_url ? { method: "GET", path: job.download_url, auth: false } : { method: "GET", path: `/v1/jobs/${segment(job.id)}/content` };
+    return { call: call2, file: results.length === 1 ? results[0] : void 0 };
+  }
+  const file = thing;
+  const call = file.url ? { method: "GET", path: file.url, auth: false } : { method: "GET", path: `/v1/files/${segment(file.id)}/content` };
+  return { call, file };
+};
+var notTheResult = (why) => new NovitoraError(`This is not the result: ${why}.`);
+var download = async (client, source, options) => {
+  const { call, file } = await placeOf(client, source, options);
+  const plain = { ...call, headers: { "accept-encoding": "identity" } };
+  const open3 = (from, mark, own = options) => client.send(from === 0 ? plain : { ...plain, headers: { ...plain.headers, range: `bytes=${from}-`, ...mark ? { "if-range": mark } : {} } }, own, async (response, opened, before) => {
+    opened();
+    tried = Math.max(tried, before);
+    return response;
+  });
+  let size = file?.size ?? null;
+  let strong = null;
+  let packed = false;
+  let reader;
+  let received = 0;
+  let since = 0;
+  let tried = 1;
+  let skip = 0;
+  const check = ({ status, headers }) => {
+    const tag = headers.get("etag");
+    if (received > 0) {
+      if (tag !== strong)
+        throw new NovitoraError("The file changed while it was being downloaded.");
+      skip = status === 206 ? 0 : received;
+      if (status !== 206)
+        return;
+      const [, start, whole] = headers.get("content-range")?.match(/^bytes (\d+)-\d+\/(\d+)?/) ?? [];
+      if (Number(start) !== received)
+        throw new NovitoraError("The server sent another part of the file than asked for.");
+      if (whole)
+        size ??= Number(whole);
+      if (size === null)
+        throw new NovitoraError("The server does not say how much of the file is missing.");
+      return;
+    }
+    packed = /\S/.test((headers.get("content-encoding") ?? "").replace(/identity/i, ""));
+    const length = headers.get("content-length");
+    const told = length !== null && !packed ? Number(length) : null;
+    size ??= told;
+    if (!file && /^text\/html\b/i.test(headers.get("content-type") ?? ""))
+      throw notTheResult("a web page came instead of the files");
+    if (told !== null && told !== size)
+      throw notTheResult(`${told} bytes came, and it has ${size}`);
+    strong = tag && !tag.startsWith("W/") ? tag : null;
+  };
+  const take = async (response) => {
+    try {
+      check(response);
+    } catch (error) {
+      await response.body?.cancel().catch(() => {
+      });
+      throw error;
+    }
+    reader = response.body?.getReader();
+    since = received;
+  };
+  const first = await open3(0, null);
+  await take(first);
+  const askAgain = async (cause) => {
+    for (let last2 = cause; ; ) {
+      if (options.signal?.aborted)
+        throw new AbortError();
+      const answer = last2 instanceof APIError ? last2 : void 0;
+      const pause = answer && !answer.retryable ? void 0 : pauseBefore(tried, answer?.headers);
+      const lost = packed || received > 0 && !strong || !client.repeats(options);
+      if (lost || tried >= TRIES || pause === void 0) {
+        throw last2 instanceof NovitoraError ? last2 : new APIConnectionError("The download broke off.", { cause: last2 });
+      }
+      await sleep(pause, options.signal);
+      tried++;
+      try {
+        return await open3(received, strong, { ...options, retries: false });
+      } catch (error) {
+        last2 = error;
+      }
+    }
+  };
+  const readOn = async () => {
+    for (; ; ) {
+      let timer;
+      try {
+        const silence = new Promise((_, reject) => {
+          timer = setTimeout(() => reject(new Error("no bytes came for a minute")), SILENCE_MS);
+        });
+        const part = reader ? await Promise.race([reader.read(), silence]) : { done: true, value: void 0 };
+        if (part.done) {
+          const missing = Math.max(skip, (size ?? 0) - received);
+          if (missing > 0)
+            throw new Error(`${missing} bytes are missing`);
+          return void 0;
+        }
+        let bytes = part.value;
+        if (skip > 0) {
+          const cut = Math.min(skip, bytes.length);
+          skip -= cut;
+          bytes = bytes.subarray(cut);
+        }
+        if (bytes.length === 0)
+          continue;
+        received += bytes.length;
+        if (size !== null && received > size)
+          throw notTheResult(`more than its ${size} bytes came`);
+        if (received - since >= PROGRESS)
+          tried = 1;
+        return bytes;
+      } catch (cause) {
+        await reader?.cancel().catch(() => {
+        });
+        if (cause instanceof NovitoraError)
+          throw cause;
+        await take(await askAgain(cause));
+      } finally {
+        clearTimeout(timer);
+      }
+    }
+  };
+  const stream = new ReadableStream({
+    async pull(controller) {
+      const bytes = await readOn();
+      if (bytes)
+        controller.enqueue(bytes);
+      else
+        controller.close();
+    },
+    async cancel(reason) {
+      await reader?.cancel(reason);
+    }
+  }, { highWaterMark: 0 });
+  const type2 = first.headers.get("content-type");
+  const isZip = !file && /^application\/zip\b/i.test(type2 ?? "");
+  const unnamed = isZip ? "result.zip" : "result";
+  const given = file?.name ?? nameIn(first.headers.get("content-disposition")) ?? unnamed;
+  const safe = given.split(/[\\/]/).pop();
+  return new Download(!safe || safe === "." || safe === ".." ? unnamed : safe, size, type2, stream, isZip);
+};
+
+// node_modules/novitora/node_modules/@novitora/sdk/dist/esm/client.js
+var carried = (body) => "body" in body ? { ...body, headers: { "content-type": body.body.type } } : body;
 var FilesWithUpload = class extends Files {
   #client;
   #uploads;
@@ -3017,10 +3261,33 @@ var FilesWithUpload = class extends Files {
     return keyed(key, () => sendFile(this.#client, opened, key, uploadLimiter(this.#uploads), options));
   }
 };
+var FontsWithAdd = class extends Fonts {
+  #client;
+  #uploads;
+  constructor(client, uploads) {
+    super(client);
+    this.#client = client;
+    this.#uploads = uploads;
+  }
+  /**
+   * Adds a font to those of your team, so that its files are drawn in it. `licensed: true` is your word that the
+   * font's licence allows that. It takes some seconds until the font is `ready`: read it again with `get()`.
+   */
+  async add(input2, options = {}) {
+    const key = repeatKeyOf(options);
+    return keyed(key, async () => {
+      const body = await prepareInput(this.#client, input2, key, uploadLimiter(this.#uploads), options);
+      const call = { method: "POST", path: "/v1/fonts", takesKey: true, ...carried(body) };
+      return this.#client.json(call, { ...options, idempotencyKey: key });
+    });
+  }
+};
 var Novitora = class {
   account;
+  batches;
   deliveries;
   files;
+  fonts;
   formats;
   jobs;
   passes;
@@ -3032,8 +3299,10 @@ var Novitora = class {
     const client = new Transport(options);
     this.#client = client;
     this.account = new Account(client);
+    this.batches = new BatchesWithRun(client, this.#uploads);
     this.deliveries = new Deliveries(client);
     this.files = new FilesWithUpload(client, this.#uploads);
+    this.fonts = new FontsWithAdd(client, this.#uploads);
     this.formats = new Formats(client);
     this.jobs = new Jobs(client);
     this.passes = new Passes(client);
@@ -3062,7 +3331,7 @@ var Novitora = class {
     return await this.#wait(known, options, until, id);
   }
   /**
-   * Fetches a result: of a job (a ZIP when it made several files) or one file of it. It uses the link, or the API itself
+   * Fetches a result: of a job (a ZIP when it made several files), of a batch (a ZIP) or one file. It uses the link, or the API itself
    * when there is none, and goes on where it stopped when the connection breaks.
    */
   download(source, options = {}) {
@@ -3094,84 +3363,19 @@ var Novitora = class {
         method: "POST",
         path: path2,
         takesKey: true,
-        ...body,
-        ..."body" in body ? { headers: { "content-type": body.body.type } } : {},
+        ...carried(body),
         ...hold > 0 ? { query: { wait: hold }, hold } : {}
       };
       return this.#client.json(call, { ...options, idempotencyKey: key });
     });
   }
-  async #wait(first, options, until, id = first?.id) {
-    const { maxWait: _, onUpdate, idempotencyKey: __, ...plain } = options;
-    checkRequestOptions(plain);
-    const path2 = `/v1/jobs/${segment(id)}`;
-    let job = first;
-    let heard = now();
-    let failed = 0;
-    let holds2 = true;
-    try {
-      while (!job || !hasEnded(job)) {
-        const asked = now();
-        const left = until - asked;
-        if (job && left <= 0)
-          return job;
-        const hold = holds2 ? Math.max(0, Math.min(HOLD_SECONDS, Math.floor(left / 1e3) - 1)) : 0;
-        const limit = Math.min(hold * 1e3 + GRACE_MS, left);
-        let pause = 0;
-        try {
-          job = await this.#client.send(
-            { method: "GET", path: path2, ...hold > 0 ? { query: { wait: hold } } : {} },
-            // Sent once: the repeats are counted here. A job that nobody has read yet is read once in any case.
-            { ...plain, retries: false, timeout: job ? limit : Math.max(limit, GRACE_MS) },
-            async (response) => {
-              pause = (retryAfterSeconds(response.headers) ?? 0) * 1e3;
-              return await readObject(response);
-            }
-          );
-          heard = now();
-          failed = 0;
-        } catch (error) {
-          if (job && limit === left && error instanceof APITimeoutError)
-            return job;
-          const answer = error instanceof APIError ? error : void 0;
-          const isBreak = answer ? answer.retryable : error instanceof APIConnectionError;
-          if (!isBreak || !this.#client.repeats(plain))
-            throw error;
-          if (!answer)
-            holds2 = false;
-          failed++;
-          pause = pauseBefore(failed, answer?.headers) ?? answer?.retryAfter * 1e3;
-          const isOpen = until === Number.POSITIVE_INFINITY;
-          if ((isOpen || !job) && now() + pause >= (isOpen ? heard + PATIENCE_MS : until))
-            throw error;
-          await sleep(Math.min(pause, Math.max(0, until - now())), options.signal);
-          continue;
-        }
-        onUpdate?.(job);
-        if (hasEnded(job))
-          break;
-        const rest = Math.max(pause, 1e3 - (now() - asked));
-        await sleep(Math.min(Math.max(0, rest), Math.max(0, until - now())), options.signal);
-      }
-    } catch (error) {
-      if (error instanceof NovitoraError && job)
-        error.job ??= job;
-      throw error;
-    }
-    if (job.status !== "succeeded")
+  async #wait(first, options, until, id) {
+    const job = await waitFor(this.#client, JOB, first, options, until, id);
+    if (hasEnded(job) && job.status !== "succeeded")
       throw new JobFailedError(job);
     return job;
   }
 };
-var now = () => performance.now();
-var deadline = (maxWait) => {
-  if (maxWait === void 0)
-    return Number.POSITIVE_INFINITY;
-  if (typeof maxWait !== "number" || !(maxWait >= 0))
-    throw new NovitoraError("maxWait is a number of milliseconds, 0 or more.");
-  return now() + maxWait;
-};
-var secondsLeft = (until) => Math.max(0, Math.floor((until - now()) / 1e3));
 
 // node_modules/novitora/node_modules/@novitora/sdk/dist/esm/webhooks.js
 var encoder = new TextEncoder();
@@ -3192,7 +3396,7 @@ var openPath = async (path2) => {
 var fromPath = (path2, options = {}) => {
   checkNames(options, { name: true });
   const place = path2 instanceof URL ? fileURLToPath(path2) : path2;
-  return { name: options.name ?? basename(place), blob: () => openPath(place) };
+  return { name: options.name ?? basename(place), blob: () => openPath(place), check: () => openPath(place) };
 };
 var save = async (result, path2) => {
   const download2 = await result;
@@ -3201,7 +3405,7 @@ var save = async (result, path2) => {
   const partial = join(dirname(target), `.novitora-${randomBytes(6).toString("hex")}.part`);
   try {
     if (download2.isZip && !/\.zip$/i.test(target)) {
-      throw new NovitoraError("The result is several files, so it comes as a ZIP. End the path with .zip, or take the files of `jobs.outputs(id)` one by one.");
+      throw new NovitoraError("The result is several files, so it comes as a ZIP. End the path with .zip, or take the files one by one: `jobs.outputs(id)` has those of a job, and `jobs.list({ batch_id })` the jobs of a batch.");
     }
     const there = await stat(target).catch(() => void 0);
     if (there && !there.isFile())
@@ -4394,7 +4598,7 @@ var Command = class _Command extends EventEmitter {
     this._outputConfiguration = {
       writeOut: (str) => process2.stdout.write(str),
       writeErr: (str) => process2.stderr.write(str),
-      outputError: (str, write) => write(str),
+      outputError: (str, write2) => write2(str),
       getOutHelpWidth: () => process2.stdout.isTTY ? process2.stdout.columns : void 0,
       getErrHelpWidth: () => process2.stderr.isTTY ? process2.stderr.columns : void 0,
       getOutHasColors: () => useColor() ?? (process2.stdout.isTTY && process2.stdout.hasColors?.()),
@@ -6379,11 +6583,11 @@ Expecting one of '${allowedValues.join("', '")}'`);
       hasColors = this._outputConfiguration.getOutHasColors();
       helpWidth = this._outputConfiguration.getOutHelpWidth();
     }
-    const write = (str) => {
+    const write2 = (str) => {
       if (!hasColors) str = this._outputConfiguration.stripColor(str);
       return baseWrite(str);
     };
-    return { error, write, hasColors, helpWidth };
+    return { error, write: write2, hasColors, helpWidth };
   }
   /**
    * Output help information for this command.
@@ -6591,25 +6795,729 @@ function useColor() {
 // node_modules/novitora/node_modules/commander/index.js
 var program = new Command();
 
+// node_modules/novitora/dist/completion.js
+import { createHash, randomBytes as randomBytes2 } from "node:crypto";
+import { mkdir as mkdir2, readFile, rename as rename2, rm as rm2, stat as stat2, writeFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { extname, join as join2 } from "node:path";
+
+// node_modules/novitora/dist/webhooks/events.js
+import { randomInt } from "node:crypto";
+var EVENTS = ["job.succeeded", "job.failed", "job.canceled", "batch.finished", "batch.canceled"];
+var TEST_EVENT = "webhook.test";
+var DAY_MS = 24 * 60 * 60 * 1e3;
+var eventOf = (kind, ended) => ({
+  id: `evt_${ended.id.slice(ended.id.indexOf("_") + 1)}`,
+  type: `${kind}.${ended.status}`,
+  timestamp: ended.finished_at,
+  data: ended
+});
+var SIGNS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
+var newId = (kind) => `${kind}_${Array.from({ length: 18 }, () => SIGNS[randomInt(SIGNS.length)]).join("")}`;
+var LINK = "https://novitora.com/samples/offer.pdf";
+var SIZE = 36928;
+var sampleEvent = (type2, { code: code2, isLate, now: now2 }) => {
+  const end = now2 - (isLate ? DAY_MS + 6e4 : 0);
+  const time = (seconds2) => `${new Date(end + seconds2 * 1e3).toISOString().slice(0, 19)}Z`;
+  const [kind, word] = type2 === TEST_EVENT ? ["job", "succeeded"] : type2.split(".");
+  const id = newId(kind);
+  const link2 = isLate ? null : LINK;
+  const common = {
+    id,
+    tool: "convert",
+    status: word,
+    reference: "order-1042",
+    flow: null,
+    test: true,
+    created_at: time(-4),
+    started_at: time(-3),
+    finished_at: time(0),
+    expires_at: time(DAY_MS / 1e3)
+  };
+  const event = (data) => ({
+    id: `evt_${id.slice(id.indexOf("_") + 1)}`,
+    type: type2,
+    timestamp: common.finished_at,
+    data
+  });
+  if (kind === "batch") {
+    const done = word === "finished" ? 2 : 1;
+    return event({
+      ...common,
+      counts: { total: 2, queued: 0, running: 0, succeeded: done, failed: 0, canceled: 2 - done },
+      failures: [],
+      download_url: word === "finished" ? link2 : null,
+      credits: 0
+    });
+  }
+  const file = (name, content_type, more) => ({
+    id: newId("file"),
+    name,
+    content_type,
+    size: 48213,
+    status: isLate ? "deleted" : "ready",
+    label: null,
+    page: null,
+    url: null,
+    upload: null,
+    error: null,
+    created_at: common.created_at,
+    expires_at: common.expires_at,
+    ...more
+  });
+  const works = word === "succeeded";
+  const why = word === "canceled" ? "job_canceled" : code2;
+  const docx = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+  return event({
+    ...common,
+    progress: works ? 100 : null,
+    options: { to: "pdf" },
+    inputs: [file("offer.docx", docx, {})],
+    input_count: 1,
+    input_jobs: [],
+    outputs: works ? [file("offer.pdf", "application/pdf", { size: SIZE, url: link2, created_at: common.finished_at })] : [],
+    output_count: works ? 1 : 0,
+    download_url: works ? link2 : null,
+    data: null,
+    error: works ? null : {
+      code: why,
+      message: word === "canceled" ? "The job was canceled." : `This is a sample of a job that failed: ${why}.`,
+      param: null,
+      retryable: false,
+      docs_url: `https://novitora.com/docs/api/errors/${why}`,
+      request_id: newId("req")
+    },
+    warnings: [],
+    credits: 0,
+    run_seconds: works ? 2.8 : null,
+    batch_id: null,
+    batch_index: null,
+    delivery: null
+  });
+};
+
+// node_modules/novitora/dist/completion.js
+var DAY_MS2 = 24 * 60 * 6e4;
+var PATIENCE_MS2 = 3e3;
+var cacheFolder = (env3) => {
+  if (env3.XDG_CACHE_HOME)
+    return join2(env3.XDG_CACHE_HOME, "novitora");
+  const home = env3.HOME || homedir();
+  if (process.platform === "win32")
+    return join2(env3.LOCALAPPDATA || join2(home, "AppData", "Local"), "novitora", "cache");
+  return process.platform === "darwin" ? join2(home, "Library", "Caches", "novitora") : join2(home, ".cache", "novitora");
+};
+var namesOf = (client, env3, signal) => {
+  const options = { retries: false, signal };
+  const kept = async (name, fetch2) => {
+    const place = createHash("sha256").update(`${client.baseURL} ${name}`).digest("hex").slice(0, 32);
+    const path2 = join2(cacheFolder(env3), `${place}.json`);
+    const read2 = async () => JSON.parse(await readFile(path2, "utf8"));
+    const age = await stat2(path2).then(({ mtimeMs }) => Date.now() - mtimeMs, () => Number.POSITIVE_INFINITY);
+    if (Math.abs(age) < DAY_MS2) {
+      try {
+        return await read2();
+      } catch {
+      }
+    }
+    let fresh;
+    try {
+      fresh = await fetch2();
+    } catch {
+      return read2().catch(() => void 0);
+    }
+    const partial = `${path2}.${randomBytes2(6).toString("hex")}`;
+    try {
+      await mkdir2(cacheFolder(env3), { recursive: true });
+      await writeFile(partial, JSON.stringify(fresh));
+      await rename2(partial, path2);
+    } catch {
+      await rm2(partial, { force: true }).catch(() => {
+      });
+    }
+    return fresh;
+  };
+  const all = async (pages) => {
+    const found = [];
+    for await (const one of pages)
+      found.push(one);
+    return found;
+  };
+  return {
+    tools: async () => await kept("tools", () => all(client.tools.list({}, options))) ?? [],
+    formats: async () => await kept("formats", () => all(client.formats.list({}, options))) ?? [],
+    tool: (name) => kept(`tool ${name}`, () => client.tools.get(name, {}, options))
+  };
+};
+var flagOf = (command, word) => command.options.find(({ long, short }) => long === word || short === word);
+var takesValue = (option) => option?.required === true || option?.optional === true;
+var nameOf = (option) => option.long?.replace(/^--/, "") ?? "";
+var readLine = (program2, words) => {
+  const line = { command: program2, plain: [], given: /* @__PURE__ */ new Map(), open: void 0, isPlain: false };
+  for (const word of words) {
+    if (line.open) {
+      line.given.set(nameOf(line.open), word);
+      line.open = void 0;
+    } else if (line.isPlain)
+      line.plain.push(word);
+    else if (word === "--")
+      line.isPlain = true;
+    else if (word.startsWith("-") && word !== "-") {
+      const [flag2 = "", value] = word.split(/=(.*)/s);
+      const option = flagOf(line.command, flag2);
+      if (!takesValue(option))
+        continue;
+      if (value === void 0)
+        line.open = option;
+      else
+        line.given.set(nameOf(option), value);
+    } else {
+      const next = line.plain.length === 0 && line.command.commands.find((one) => one.name() === word);
+      if (next)
+        line.command = next;
+      else
+        line.plain.push(word);
+    }
+  }
+  return line;
+};
+var toolOn = ({ command, plain }) => {
+  if (command.name() === "convert")
+    return "convert";
+  return command.registeredArguments[0]?.name() === "tool" ? plain[0] : void 0;
+};
+var optionsOf = (tool2) => {
+  const files = new Set(tool2.file_fields.map(({ name }) => name));
+  return [tool2.input_schema, tool2.settings_schema].flatMap(({ properties = {} }) => Object.entries(properties)).filter(([name]) => !files.has(name));
+};
+var pairs = async (names, line, word) => {
+  const tool2 = await names.tool(toolOn(line) ?? "");
+  if (!tool2)
+    return [];
+  const [name = "", value] = word.split(/=(.*)/s);
+  const options = optionsOf(tool2);
+  if (value === void 0)
+    return options.map(([one, { description }]) => [`${one}=`, description]);
+  const field = options.find(([one]) => one === name)?.[1];
+  const values = field?.enum ?? field?.["x-extensible-enum"] ?? (field?.type === "boolean" ? ["true", "false"] : []);
+  return values.map((one) => [`${name}=${one}`]);
+};
+var formats = async (names, line, isTarget) => {
+  const all = await names.formats();
+  if (!isTarget)
+    return all.map(({ name }) => [name]);
+  const files = line.command.name() === "convert" ? line.plain : line.plain.slice(1);
+  const from = line.given.get("from") ?? extname(files[0] ?? "").slice(1);
+  const known = all.find(({ name }) => name === from.toLowerCase().replace(/^\./, ""));
+  return [...new Set(known ? known.converts_to : all.flatMap(({ converts_to }) => converts_to))].map((one) => [one]);
+};
+var toolNames = async (names) => (await names.tools()).map(({ name, title }) => [name, title]);
+var valuesOf = async (names, line, option, word) => {
+  switch (nameOf(option)) {
+    case "to":
+      return option.flags.includes("<format>") ? formats(names, line, true) : [];
+    case "from":
+      return formats(names, line, false);
+    case "tool":
+      return toolNames(names);
+    case "option":
+      return pairs(names, line, word);
+    case "option-env":
+      return word.includes("=") ? [] : pairs(names, line, word);
+    case "file": {
+      if (word.includes("="))
+        return void 0;
+      const [, ...beside] = (await names.tool(toolOn(line) ?? ""))?.file_fields ?? [];
+      return beside.filter(({ name }) => name !== "files").map(({ name }) => [`${name}=`]);
+    }
+    case "events":
+      return EVENTS.map((one) => [one]);
+    case "out":
+      return void 0;
+    default:
+      return option.argChoices?.map((one) => [one]) ?? [];
+  }
+};
+var offersFor = async (program2, names, before, word) => {
+  const line = readLine(program2, before);
+  if (line.open)
+    return valuesOf(names, line, line.open, word);
+  const { command, plain, isPlain } = line;
+  if (!isPlain && word.startsWith("-")) {
+    const [, flag2 = "", value] = word.match(/^(--[^=]+)=(.*)$/s) ?? [];
+    const option = flagOf(command, flag2);
+    if (value !== void 0 && takesValue(option))
+      return (await valuesOf(names, line, option, value))?.map(([one, about]) => [`${flag2}=${one}`, about]);
+    return [
+      ...command.options.filter(({ hidden }) => !hidden).map(({ long, description }) => [long ?? "", description]),
+      ["--help", "show how it is used"]
+    ];
+  }
+  if (command.commands.length > 0 && plain.length === 0)
+    return command.commands.map((one) => [one.name(), one.description()]);
+  const wanted = command.registeredArguments;
+  const argument = wanted[plain.length] ?? wanted.find(({ variadic }) => variadic);
+  if (argument?.name() === "tool")
+    return toolNames(names);
+  if (argument?.name() === "type")
+    return [...EVENTS, TEST_EVENT].map((one) => [one]);
+  return argument?.variadic ? void 0 : argument?.argChoices?.map((one) => [one]) ?? [];
+};
+var joined = (words) => {
+  const whole = [];
+  words.forEach((word, at2) => {
+    const isValue = words[at2 - 1] === "=" && at2 > 1;
+    if (whole.length > 0 && (word === "=" || isValue))
+      whole.push(`${whole.pop()}${word}`);
+    else
+      whole.push(word);
+  });
+  return whole;
+};
+var complete = async (program2, [shell = "", ...rest], client, env3, signal) => {
+  const isBash = shell === "bash";
+  const given = rest[0] === "--" ? rest.slice(1) : rest;
+  const words = isBash ? joined(given) : given;
+  const word = (words.pop() ?? "").trim();
+  const patience = AbortSignal.any([signal, AbortSignal.timeout(PATIENCE_MS2)]);
+  const offers = await offersFor(program2, namesOf(client, env3, patience), words, word);
+  if (!offers) {
+    const isField = ["-F", "--file"].includes(words.at(-1) ?? "");
+    const [before = ""] = word.match(isField ? /^\w+=/ : /^(--file=\w+=|--[\w-]+=)/) ?? [];
+    return ["zsh", "fish"].includes(shell) ? `files
+${before}
+` : "files\n";
+  }
+  const cut = isBash ? word.lastIndexOf("=") + 1 : 0;
+  const lines = offers.filter(([one]) => one.startsWith(word) && /^[\w.=-]+$/.test(one)).map(([one, about = ""]) => {
+    const [first = ""] = about.replace(/[\p{Cc}`$\\]/gu, " ").split(/(?<=[.:]) /);
+    return `${one.slice(cut)}	${first.length > 80 ? `${first.slice(0, 79)}…` : first}
+`;
+  });
+  return `words
+${lines.join("")}`;
+};
+var BASH = `# novitora: what the Tab key offers in bash. Load it with: source <(novitora completion bash)
+_novitora() {
+  local line kind=""
+  COMPREPLY=()
+  while IFS= read -r line; do
+    if [ -z "$kind" ]; then kind="$line"; else COMPREPLY+=("\${line%%$'\\t'*}"); fi
+  done < <(novitora __complete bash -- "\${COMP_WORDS[@]:1:COMP_CWORD}" 2>/dev/null)
+  if [ "$kind" = files ]; then
+    # Nothing is offered from here: bash completes the path itself, and puts a backslash before what is special in it.
+    compopt -o default 2>/dev/null
+  elif [ "\${#COMPREPLY[@]}" -gt 0 ] && [[ "\${COMPREPLY[0]}" == *= ]]; then
+    compopt -o nospace 2>/dev/null
+  fi
+  return 0
+}
+# The bash of macOS has no compopt, so there a path is offered wherever nothing else fits.
+if type compopt >/dev/null 2>&1; then
+  complete -F _novitora novitora
+else
+  complete -o default -F _novitora novitora
+fi
+`;
+var ZSH = `#compdef novitora
+# novitora: what the Tab key offers in zsh. Load it behind compinit with: source <(novitora completion zsh)
+_novitora() {
+  local line word
+  local -a lines open closed about_open about_closed
+  lines=("\${(@f)$(novitora __complete zsh -- "\${(@)words[2,CURRENT]}" 2>/dev/null)}")
+  if [[ "$lines[1]" == files ]]; then
+    [[ -n "$lines[2]" ]] && compset -p \${#lines[2]}
+    _files
+    return
+  fi
+  for line in "\${(@)lines[2,-1]}"; do
+    word="\${line%%$'\\t'*}"
+    [[ -n "$word" ]] || continue
+    if [[ "$word" == *= ]]; then
+      open+=("$word"); about_open+=("$word  \${line#*$'\\t'}")
+    else
+      closed+=("$word"); about_closed+=("$word  \${line#*$'\\t'}")
+    fi
+  done
+  (( $#open )) && compadd -S '' -l -d about_open -a open
+  (( $#closed )) && compadd -l -d about_closed -a closed
+  (( $#open + $#closed ))
+}
+if [[ "$funcstack[1]" == _novitora ]]; then _novitora "$@"; else compdef _novitora novitora; fi
+`;
+var FISH = `# novitora: what the Tab key offers in fish. Load it with: novitora completion fish | source
+function __novitora_complete
+  set -l words (commandline -opc)
+  set -l word (commandline -ct)
+  set -l lines (novitora __complete fish -- $words[2..-1] "$word" 2>/dev/null)
+  if test "$lines[1]" = files
+    set -l before "$lines[2]"
+    set -l start (math (string length -- "$before") + 1)
+    for path in (__fish_complete_path (string sub -s $start -- "$word"))
+      printf '%s%s\\n' "$before" $path
+    end
+  else
+    printf '%s\\n' $lines[2..-1]
+  end
+end
+complete -c novitora -f -a '(__novitora_complete)'
+`;
+var POWERSHELL = `# novitora: what the Tab key offers in PowerShell.
+# Load it with: novitora completion powershell | Out-String | Invoke-Expression
+Register-ArgumentCompleter -Native -CommandName novitora -ScriptBlock {
+  param($word, $line, $cursor)
+  $words = @($line.CommandElements | Select-Object -Skip 1 |
+    Where-Object { $_.Extent.EndOffset -lt $cursor } | ForEach-Object { $_.Extent.Text.Trim('"', "'") })
+  $words += if ($word) { "$word" } else { ' ' }
+  $lines = @(novitora __complete powershell '--' @words 2>$null)
+  if ($lines.Count -lt 2 -or $lines[0] -eq 'files') { return }
+  $lines | Select-Object -Skip 1 | ForEach-Object {
+    $text, $about = $_ -split "\`t", 2
+    if (-not $about) { $about = $text }
+    [System.Management.Automation.CompletionResult]::new($text, $text, 'ParameterValue', $about)
+  }
+}
+`;
+var SCRIPTS = { bash: BASH, zsh: ZSH, fish: FISH, powershell: POWERSHELL };
+
+// node_modules/novitora/dist/doctor.js
+import { randomBytes as randomBytes3 } from "node:crypto";
+import { open, rm as rm3, statfs } from "node:fs/promises";
+import { release, type } from "node:os";
+import { join as join3, sep as sep2 } from "node:path";
+import { fileURLToPath as fileURLToPath2 } from "node:url";
+
+// node_modules/novitora/dist/version.js
+var VERSION2 = "1.3.0";
+
+// node_modules/novitora/dist/doctor.js
+var OURS = "https://api.novitora.com";
+var OTHERS = [
+  { name: "uploads", host: "upload.novitora.com", without: "Without it no big file can be sent." },
+  { name: "results", host: "novitorafiles.com", without: "Without it no result can be saved." }
+];
+var KEY_ENV = "NOVITORA_API_KEY";
+var KEYS_PAGE = "novitora.com/account/api-keys";
+var PATIENCE_MS3 = 1e4;
+var MOST_OFF_MS = 6e4;
+var ok = (name, message) => ({ name, status: "ok", message, hint: null });
+var warn = (name, message, hint = null) => ({
+  name,
+  status: "warn",
+  message,
+  hint
+});
+var fail = (name, message, hint = null) => ({
+  name,
+  status: "fail",
+  message,
+  hint
+});
+var ask = async (client, url, signal) => {
+  const began = Date.now();
+  try {
+    const thing = { id: "file_doctor", name: "doctor", size: null, url };
+    const { stream, contentType } = await client.download(thing, { retries: false, timeout: PATIENCE_MS3, signal });
+    stream.cancel().catch(() => {
+    });
+    return { isOurs: false, status: 200, isApi: /json/i.test(contentType ?? "") };
+  } catch (error) {
+    if (!(error instanceof APIError))
+      return { isOurs: false, error };
+    const theirs = Date.parse(error.headers.get("date") ?? "");
+    const { status } = error;
+    if (status === 407 || status >= 500)
+      return { isOurs: false, status };
+    const kind = error.headers.get("content-type") ?? "";
+    const isApi = /json/i.test(kind) || status === 401 && !/html/i.test(kind);
+    if (error.code === void 0)
+      return { isOurs: false, status, isApi };
+    return { isOurs: true, ...Number.isNaN(theirs) ? {} : { ahead: (began + Date.now()) / 2 - theirs } };
+  }
+};
+var NO_NAME = ["ENOTFOUND", "EAI_AGAIN"];
+var NO_WAY = [...NO_NAME, "ENETUNREACH", "ENETDOWN", "EHOSTUNREACH", "EADDRNOTAVAIL"];
+var causeOf = (answer) => {
+  if (answer.isOurs)
+    return {};
+  const cause = answer.error?.cause ?? {};
+  const { code: code2, statusCode, hostname, port, errors = [] } = cause;
+  const one = errors.find((inner) => !NO_WAY.includes(inner.code ?? "")) ?? errors[0];
+  return { code: code2 || one?.code, statusCode, hostname, port: port ?? one?.port };
+};
+var WRONG_TIME = ["CERT_HAS_EXPIRED", "CERT_NOT_YET_VALID"];
+var UNKNOWN_SIGNER2 = /^(UNABLE_TO_(GET_ISSUER|VERIFY)|(DEPTH_ZERO_)?SELF_SIGNED|CERT_UNTRUSTED)/;
+var proxyFor = (url, env3) => {
+  const name = url.startsWith("https:") ? "https_proxy" : "http_proxy";
+  const variable = [name, name.toUpperCase()].find((one) => env3[one]);
+  if (!variable)
+    return void 0;
+  const address = env3[variable];
+  return { variable, ...URL.canParse(address) ? { url: new URL(address) } : {} };
+};
+var proxyFault = (answers, url, env3) => {
+  const proxy = proxyFor(url, env3);
+  if (!proxy)
+    return void 0;
+  const { variable, url: address } = proxy;
+  const isPast = /\*|novitora/i.test(env3.no_proxy || env3.NO_PROXY || "");
+  const isSilent = (one) => !one.isOurs && one.error instanceof APITimeoutError;
+  if (answers.length > 1 && !isPast && answers.every(isSilent))
+    return fail("proxy", `the one in ${variable} does not answer`, `Correct the address in ${variable}, or clear the variable when this network needs no proxy.`);
+  const port = Number(address?.port || (address?.protocol === "https:" ? 443 : 80));
+  for (const answer of answers) {
+    if (answer.isOurs)
+      continue;
+    const { code: code2 = "", statusCode, hostname, port: tried } = causeOf(answer);
+    if (statusCode === 407 || answer.status === 407)
+      return fail("proxy", `the one in ${variable} wants a name and a password (407)`, `Write them into ${variable} before its address, as name:password@. In a password %2F stands for / and %40 for @.`);
+    const isItself = address && hostname === address.hostname && NO_NAME.includes(code2) || tried === port && /^E(CONN|HOST|NET|TIMEDOUT)/.test(code2);
+    const isUnreadable = answer.error instanceof NovitoraError && answer.error.name === "NovitoraError";
+    if (isItself || isUnreadable)
+      return fail("proxy", `the one in ${variable} ${isUnreadable ? "has an address that cannot be used" : `cannot be reached (${code2})`}`, `Correct the address in ${variable}, or clear the variable when this network needs no proxy.`);
+  }
+  return void 0;
+};
+var reasonOf2 = (answer) => {
+  const { code: code2 = "", statusCode } = causeOf(answer);
+  if (statusCode !== void 0)
+    return { message: `the proxy refuses it (${statusCode})` };
+  if (answer.error instanceof APITimeoutError)
+    return { message: `no answer within ${PATIENCE_MS3 / 1e3} seconds` };
+  if (answer.status !== void 0 && answer.status >= 500)
+    return {
+      message: `it answers with ${answer.status}`,
+      hint: "That passes by itself as a rule. Try again in a few minutes."
+    };
+  if (answer.status !== void 0)
+    return {
+      message: `something else answers in its place (${answer.status})`,
+      hint: "Is this a network that wants you to sign in first? Open a web page to see. Else a filter stands between."
+    };
+  if (WRONG_TIME.includes(code2))
+    return { message: `its certificate is not good at the time of this computer (${code2})` };
+  if (UNKNOWN_SIGNER2.test(code2))
+    return {
+      message: `nobody that this computer knows has signed its certificate (${code2})`,
+      hint: "Does a proxy open the traffic? Then NODE_EXTRA_CA_CERTS has to name the file with your company's certificate."
+    };
+  if (NO_NAME.includes(code2))
+    return { message: `this network does not know its name (${code2})` };
+  return { message: `the connection fails${code2 ? ` (${code2})` : ""}` };
+};
+var shownKey = (key) => {
+  const [, start, rest = ""] = key.match(/^(nvt_[a-z0-9]{1,8}_[a-z0-9]{1,8}_)(.+)$/i) ?? [];
+  return start && /^[\w-]{16,}$/.test(rest) ? `${start}…${rest.slice(-4)}` : start && `${start}…`;
+};
+var checkKey = async (given, makeClient, { first, isOurs, signal }) => {
+  const notAsked = warn("credits", "not known without a key that works");
+  const isNew = `Make a new one at ${KEYS_PAGE}, and set it as ${KEY_ENV}.`;
+  const key = given?.trim();
+  if (!key)
+    return [
+      fail("key", `there is none: ${KEY_ENV} is not set`, `Make one at ${KEYS_PAGE}, and set it as ${KEY_ENV}.`),
+      notAsked
+    ];
+  const shown = shownKey(key);
+  const about = `${shown ? `${shown} from` : "the one in"} ${KEY_ENV}`;
+  if (/^["'“‘]|["'”’]$/.test(key))
+    return [fail("key", `${about} has quotation marks around it`, "Set the variable without them."), notAsked];
+  if (/^bearer\b/i.test(key))
+    return [fail("key", `${about} begins with the word Bearer`, "Set the variable to the key alone."), notAsked];
+  let client;
+  try {
+    client = makeClient();
+  } catch {
+    const isOwn = /^nvt_[a-z0-9]+_self_[\w-]+$/.test(key);
+    return isOwn ? [
+      fail("key", `${about} belongs to an API in your own network`, "Set NOVITORA_BASE_URL to its address."),
+      notAsked
+    ] : [
+      fail("key", `${about} has a space or another character that no key has`, `Copy it once more. ${isNew}`),
+      notAsked
+    ];
+  }
+  const isReached = first?.isOurs === true || !isOurs && first?.isOurs === false && first.isApi === true;
+  if (!isReached)
+    return [warn("key", `${about}, not tried: the API cannot be reached`), notAsked];
+  try {
+    const { test, credits } = await client.account.get({ retries: false, timeout: PATIENCE_MS3, signal });
+    const { available } = credits;
+    return [
+      ok("key", `${about}, a ${test ? "test" : "live"} key that works`),
+      available === null ? ok("credits", test ? "a test key needs none" : "nothing can run out") : available > 0 ? ok("credits", available.toLocaleString("en")) : fail("credits", "none are left", "Buy some at novitora.com/pricing, or use a test key with our sample files.")
+    ];
+  } catch (error) {
+    if (!(error instanceof APIError) || error.status >= 500)
+      return [warn("key", `${about}, not tried: its question got no answer. Try again`), notAsked];
+    const { status } = error;
+    if (status !== 401) {
+      const code2 = isOurs && /^[a-z_]{1,60}$/.test(error.code ?? "") ? `${error.code}, ${status}` : status;
+      return [fail("key", `${about} is refused for now (${code2})`, `Look at the key at ${KEYS_PAGE}.`), notAsked];
+    }
+    if (!shown)
+      return [fail("key", `${about} is no key of this API: those begin with nvt_live_ or nvt_test_`, isNew), notAsked];
+    return [
+      fail("key", `${about} is not valid: copied in part, deleted, or its time is over`, `Copy it whole. ${isNew}`),
+      notAsked
+    ];
+  }
+};
+var numbersOf = (version) => (version.match(/^\d+\.\d+\.\d+/)?.[0] ?? "0.0.0").split(".").map(Number);
+var isNewer = (one, other) => {
+  const [a, b] = [numbersOf(one), numbersOf(other)];
+  const at2 = a.findIndex((number, place) => number !== b[place]);
+  return at2 >= 0 && a[at2] > b[at2];
+};
+var installLine = (cwd) => {
+  const here = fileURLToPath2(import.meta.url);
+  if (here.includes(`${sep2}_npx${sep2}`))
+    return "npx novitora@latest";
+  return `npm install ${here.startsWith(join3(cwd, "node_modules", sep2)) ? "" : "--global "}novitora@latest`;
+};
+var checkVersion = async (client, { env: env3, cwd, signal }) => {
+  const registry = env3.npm_config_registry || env3.NPM_CONFIG_REGISTRY || "https://registry.npmjs.org";
+  try {
+    const url = `${registry.replace(/\/+$/, "")}/novitora/latest`;
+    const thing = { id: "file_doctor", name: "latest", size: null, url };
+    const limit = AbortSignal.any([signal, AbortSignal.timeout(PATIENCE_MS3)]);
+    const answer = await client.download(thing, { retries: false, timeout: PATIENCE_MS3, signal: limit });
+    const newest = String(JSON.parse(await answer.text()).version);
+    if (!/^\d+\.\d+\.\d+$/.test(newest))
+      throw new Error("This is no version.");
+    if (isNewer(newest, VERSION2))
+      return warn("version", `${VERSION2}, and ${newest} is out`, `Install it with: ${installLine(cwd)}`);
+    return ok("version", `${VERSION2}, the newest`);
+  } catch {
+    return warn("version", `${VERSION2}. npm did not say whether there is a newer one`);
+  }
+};
+var checkClock = (answers) => {
+  if (answers.some((one) => WRONG_TIME.includes(causeOf(one).code ?? "")))
+    return fail("clock", `this computer says ${(/* @__PURE__ */ new Date()).toISOString().slice(0, 16)} UTC, and no certificate is good then`, "Set the clock of this computer, best by itself from the internet.");
+  const ahead = answers.flatMap((one) => one.isOurs && one.ahead !== void 0 ? [one.ahead] : [])[0];
+  if (ahead === void 0)
+    return warn("clock", "not compared, because no answer of ours told the time");
+  const off = Math.abs(ahead);
+  if (off <= MOST_OFF_MS)
+    return ok("clock", "right");
+  const minutes = Math.round(off / 6e4);
+  const [count, unit] = minutes < 120 ? [minutes, "minute"] : minutes < 2880 ? [Math.round(minutes / 60), "hour"] : [Math.round(minutes / 1440), "day"];
+  return fail("clock", `${count} ${unit}${count === 1 ? "" : "s"} ${ahead > 0 ? "ahead" : "behind"}`, "Set the clock of this computer, best by itself from the internet. Webhooks and earlier results are checked by it.");
+};
+var checkFolder = async (cwd) => {
+  const path2 = join3(cwd, `.novitora-doctor-${randomBytes3(6).toString("hex")}`);
+  try {
+    const file = await open(path2, "wx");
+    try {
+      await file.writeFile(Buffer.alloc(256 * 1024));
+      await file.sync();
+    } finally {
+      await file.close();
+      await rm3(path2, { force: true });
+    }
+    const free = await statfs(cwd).then(({ bavail, bsize }) => bavail * bsize, () => void 0);
+    const size = free === void 0 ? "" : `, ${free >= 1e9 ? `${Math.floor(free / 1e9)} GB` : `${Math.floor(free / 1e6)} MB`} free`;
+    return ok("folder", `files can be saved in this one${size}`);
+  } catch (error) {
+    const { code: code2 = "" } = error;
+    if (["ENOSPC", "EDQUOT"].includes(code2))
+      return fail("folder", `the disk is full (${code2})`, "Make room on it, or let the results go elsewhere with --out.");
+    return fail("folder", `nothing can be saved in this one (${code2})`, "Go to a folder of your own, or name one with --out.");
+  }
+};
+var examine = async ({ env: env3, cwd, signal, client: more }) => {
+  const options = { userAgent: `novitora-cli/${VERSION2}`, ...more };
+  const asker = new Novitora({ apiKey: null, baseURL: OURS, ...options });
+  let base;
+  try {
+    base = new Novitora({ apiKey: null, baseURL: env3.NOVITORA_BASE_URL || OURS, ...options }).baseURL;
+  } catch {
+  }
+  const isOurs = base === OURS;
+  const [checkedVersion, folder, ...answers] = await Promise.all([
+    checkVersion(asker, { env: env3, cwd, signal }),
+    checkFolder(cwd),
+    ...base ? [ask(asker, `${base}/v1/account`, signal)] : [],
+    ...isOurs ? OTHERS.map(({ host }) => ask(asker, `https://${host}/doctor`, signal)) : []
+  ]);
+  const first = answers[0];
+  const makeClient = () => new Novitora({ apiKey: env3[KEY_ENV] ?? "", baseURL: base ?? OURS, ...options });
+  const [key, credits] = base ? await checkKey(env3[KEY_ENV], makeClient, { first, isOurs, signal }) : [
+    warn("key", "not tried, because there is no address to ask"),
+    warn("credits", "not known without a key that works")
+  ];
+  signal.throwIfAborted();
+  const used = ["HTTPS_PROXY", "HTTP_PROXY"].flatMap((name) => [name, name.toLowerCase()]).filter((name) => env3[name]);
+  const broken = base ? proxyFault(answers, base, env3) : void 0;
+  const proxy = broken ?? ok("proxy", used.length > 0 ? `set by ${used.join(" and ")}` : "none is set");
+  const isOffline = !broken && answers.length > 1 && answers.every((one) => NO_WAY.includes(causeOf(one).code ?? ""));
+  const places = [
+    {
+      name: "api",
+      host: isOurs ? "api.novitora.com" : "the address in NOVITORA_BASE_URL",
+      without: "Without it nothing works."
+    },
+    ...OTHERS
+  ];
+  const addresses = answers.map((answer, at2) => {
+    const { name, host, without } = places[at2];
+    if (answer.isOurs || at2 === 0 && key.status === "ok")
+      return ok(name, `${host} answers`);
+    if (broken)
+      return fail(name, `${host} is not reached: see proxy`);
+    if (isOffline) {
+      const { code: code2 } = causeOf(answer);
+      return at2 === 0 ? fail(name, `${host} is not reached: no network (${code2})`, "Connect this computer to the internet. A container or a build can have none by its settings.") : fail(name, `${host} is not reached: no network (${code2})`);
+    }
+    const { message, hint } = reasonOf2(answer);
+    const ask2 = isOurs ? `Ask whoever runs the network to let ${host} through.` : "Is the address right, and is its server up?";
+    return fail(name, `${host}: ${message}`, `${hint ?? ask2} ${without}`);
+  });
+  if (!base)
+    addresses.push(fail("api", "NOVITORA_BASE_URL is no whole address", "It has to be whole, with https at its beginning, and hold no name, password or question mark. Clear it to use ours."));
+  const checks = [
+    checkedVersion,
+    ok("node", process.version),
+    ok("system", `${type()} ${release()}, ${process.arch}`),
+    key,
+    credits,
+    proxy,
+    checkClock(answers),
+    ...addresses,
+    folder
+  ];
+  return { version: VERSION2, ok: checks.every(({ status }) => status !== "fail"), checks };
+};
+var linesOf = ({ checks }) => {
+  const width = Math.max(...checks.map(({ name }) => name.length));
+  return checks.map(({ name, status, message, hint }) => {
+    const line = `${status.padEnd(4)}  ${name.padEnd(width)}  ${message}
+`;
+    return hint ? `${line}${" ".repeat(width + 8)}${hint}
+` : line;
+  }).join("");
+};
+
 // node_modules/novitora/dist/inputs.js
-import { createHash } from "node:crypto";
+import { createHash as createHash2 } from "node:crypto";
 import { createReadStream } from "node:fs";
-import { stat as stat3 } from "node:fs/promises";
-import { basename as basename3, dirname as dirname3, extname, join as join2, resolve as resolve4, sep as sep3 } from "node:path";
+import { stat as stat4 } from "node:fs/promises";
+import { basename as basename3, dirname as dirname3, extname as extname2, join as join4, resolve as resolve4, sep as sep4 } from "node:path";
 
 // node_modules/novitora/node_modules/tinyglobby/dist/index.mjs
-import { readdir, readdirSync, realpath, realpathSync, stat as stat2, statSync } from "fs";
+import { readdir, readdirSync, realpath, realpathSync, stat as stat3, statSync } from "fs";
 import { isAbsolute, posix, resolve as resolve3 } from "path";
-import { fileURLToPath as fileURLToPath2 } from "url";
+import { fileURLToPath as fileURLToPath3 } from "url";
 
 // node_modules/novitora/node_modules/fdir/dist/index.mjs
 import { createRequire } from "module";
-import { basename as basename2, dirname as dirname2, normalize, relative, resolve as resolve2, sep as sep2 } from "path";
+import { basename as basename2, dirname as dirname2, normalize, relative, resolve as resolve2, sep as sep3 } from "path";
 import * as nativeFs from "fs";
 var __require = /* @__PURE__ */ createRequire(import.meta.url);
 function cleanPath(path2) {
   let normalized = normalize(path2);
-  if (normalized.length > 1 && normalized[normalized.length - 1] === sep2) normalized = normalized.substring(0, normalized.length - 1);
+  if (normalized.length > 1 && normalized[normalized.length - 1] === sep3) normalized = normalized.substring(0, normalized.length - 1);
   return normalized;
 }
 var SLASHES_REGEX = /[\\/]/g;
@@ -6722,10 +7630,10 @@ var resolveSymlinksAsync = function(path2, state, callback$1) {
   queue.enqueue();
   fs2.realpath(path2, (error, resolvedPath) => {
     if (error) return queue.dequeue(suppressErrors ? null : error, state);
-    fs2.stat(resolvedPath, (error$1, stat4) => {
+    fs2.stat(resolvedPath, (error$1, stat5) => {
       if (error$1) return queue.dequeue(suppressErrors ? null : error$1, state);
-      if (stat4.isDirectory() && isRecursive(path2, resolvedPath, state)) return queue.dequeue(null, state);
-      callback$1(stat4, resolvedPath);
+      if (stat5.isDirectory() && isRecursive(path2, resolvedPath, state)) return queue.dequeue(null, state);
+      callback$1(stat5, resolvedPath);
       queue.dequeue(null, state);
     });
   });
@@ -6735,9 +7643,9 @@ var resolveSymlinks = function(path2, state, callback$1) {
   queue.enqueue();
   try {
     const resolvedPath = fs2.realpathSync(path2);
-    const stat4 = fs2.statSync(resolvedPath);
-    if (stat4.isDirectory() && isRecursive(path2, resolvedPath, state)) return;
-    callback$1(stat4, resolvedPath);
+    const stat5 = fs2.statSync(resolvedPath);
+    if (stat5.isDirectory() && isRecursive(path2, resolvedPath, state)) return;
+    callback$1(stat5, resolvedPath);
   } catch (e) {
     if (!suppressErrors) throw e;
   }
@@ -6934,8 +7842,8 @@ var Walker = class {
         this.walkDirectory(this.state, path2, path2, depth - 1, this.walk);
       } else if (this.resolveSymlink && entry.isSymbolicLink()) {
         let path2 = joinPathWithBasePath(entry.name, directoryPath);
-        this.resolveSymlink(path2, this.state, (stat4, resolvedPath) => {
-          if (stat4.isDirectory()) {
+        this.resolveSymlink(path2, this.state, (stat5, resolvedPath) => {
+          if (stat5.isDirectory()) {
             resolvedPath = normalizePath(resolvedPath, this.state.options);
             if (exclude && exclude(entry.name, useRealPaths ? resolvedPath : path2 + pathSeparator)) return;
             this.walkDirectory(this.state, resolvedPath, useRealPaths ? resolvedPath : path2 + pathSeparator, depth - 1, this.walk);
@@ -6994,7 +7902,7 @@ var Builder = class {
   options = {
     maxDepth: Infinity,
     suppressErrors: true,
-    pathSeparator: sep2,
+    pathSeparator: sep3,
     filters: []
   };
   globFunction;
@@ -7345,14 +8253,14 @@ var defaultOptions = {
 function getOptions(options) {
   const opts = Object.assign({}, options);
   for (const key in defaultOptions) if (opts[key] === void 0) Object.assign(opts, { [key]: defaultOptions[key] });
-  opts.cwd = (opts.cwd instanceof URL ? fileURLToPath2(opts.cwd) : resolve3(opts.cwd || process.cwd())).replace(BACKSLASHES, "/");
+  opts.cwd = (opts.cwd instanceof URL ? fileURLToPath3(opts.cwd) : resolve3(opts.cwd || process.cwd())).replace(BACKSLASHES, "/");
   opts.ignore = ensureStringArray(opts.ignore);
   opts.fs && (opts.fs = {
     readdir: opts.fs.readdir || readdir,
     readdirSync: opts.fs.readdirSync || readdirSync,
     realpath: opts.fs.realpath || realpath,
     realpathSync: opts.fs.realpathSync || realpathSync,
-    stat: opts.fs.stat || stat2,
+    stat: opts.fs.stat || stat3,
     statSync: opts.fs.statSync || statSync
   });
   if (opts.debug) log("globbing with options:", opts);
@@ -7383,10 +8291,10 @@ var quotable = (text) => {
   return `${start}${place?.replace(/[^/]*:[^/]*@/g, "")}${rest && "…"}`;
 };
 var keyOf = (path2) => oneLine(path2.normalize().toLowerCase());
-var infoOf = (path2) => stat3(path2).catch(() => void 0);
+var infoOf = (path2) => stat4(path2).catch(() => void 0);
 var pathsOf = (sources) => new Set(sources.flatMap(({ path: path2 }) => path2 === void 0 ? [] : [keyOf(path2)]));
 var sha256 = async (path2) => {
-  const hash = createHash("sha256");
+  const hash = createHash2("sha256");
   for await (const chunk of createReadStream(path2))
     hash.update(chunk);
   return hash.digest("hex");
@@ -7397,6 +8305,7 @@ var local = (path2, below = "") => {
     shown: path2,
     value: fromPath(path2),
     path: path2,
+    name: basename3(path2),
     below,
     fixed: true,
     identity: () => {
@@ -7421,6 +8330,25 @@ var linked = (text) => {
     identity: async () => [text]
   };
 };
+var pipedIn = (pipe, format) => {
+  const ending = String(format ?? "").toLowerCase().replace(/^\./, "");
+  if (!/^\w+$/.test(ending))
+    throw new UsageError("Say with --from what comes through the pipe, such as --from docx.");
+  pipe.take();
+  const name = `stdin.${ending}`;
+  let known;
+  return {
+    shown: "-",
+    value: { name, blob: () => fromPath(pipe.path).blob() },
+    name,
+    below: "",
+    fixed: true,
+    identity: () => {
+      known ??= sha256(pipe.path).then((sum) => [name, sum]);
+      return known;
+    }
+  };
+};
 var sourceOf = async (text, cwd) => {
   if (text.trim() === "")
     throw new UsageError("One of the files has an empty name. Is a variable not set?");
@@ -7436,7 +8364,7 @@ var sourceOf = async (text, cwd) => {
     return void 0;
   return { shown: text, value: text, below: "", fixed: true, identity: async () => [text] };
 };
-var endingOf = (path2) => extname(path2).slice(1).toLowerCase();
+var endingOf = (path2) => extname2(path2).slice(1).toLowerCase();
 var { compare } = new Intl.Collator("en", { numeric: true });
 var byName = (a, b) => compare(a, b) || (a < b ? -1 : 1);
 var PACKAGES = "**/node_modules/**";
@@ -7449,8 +8377,8 @@ var search = async (pattern, folder, { out }) => {
     followSymbolicLinks: false,
     ignore: pattern.includes("node_modules") ? [] : [PACKAGES]
   });
-  const here = keyOf(join2(folder, sep3));
-  const results = keyOf(join2(out.folder ?? folder, sep3));
+  const here = keyOf(join4(folder, sep4));
+  const results = keyOf(join4(out.folder ?? folder, sep4));
   const isResult = (one) => {
     const key = keyOf(resolve4(folder, one));
     return key === keyOf(out.file ?? "") || results !== here && results.startsWith(here) && key.startsWith(results);
@@ -7468,7 +8396,7 @@ var filesIn = async (text, folder, rules) => {
     throw new UsageError(`There is no file in ${text} ${rules.wanted}.${hint}`);
   if (taken.length < all.length) {
     const left = all.filter((one) => !fitting.has(endingOf(one)));
-    const kinds = [...new Set(left.map((one) => extname(one).toLowerCase() || "no ending"))].sort();
+    const kinds = [...new Set(left.map((one) => extname2(one).toLowerCase() || "no ending"))].sort();
     const shown = kinds.length > 6 ? [...kinds.slice(0, 6), "…"] : kinds;
     rules.warn(`${left.length} ${left.length === 1 ? "file" : "files"} in ${text} left out (${shown.join(", ")}).`);
   }
@@ -7500,12 +8428,12 @@ var filesLike = async (text, cwd, rules) => {
 var expandInputs = async (texts, cwd, rules) => {
   const found = /* @__PURE__ */ new Map();
   const add = (source) => {
-    const key = source.path ?? source.value;
+    const key = source.path ?? (typeof source.value === "string" ? source.value : source.shown);
     if (!found.has(key))
       found.set(key, source);
   };
   for (const text of texts) {
-    const one = await sourceOf(text, cwd);
+    const one = text === "-" ? rules.piped() : await sourceOf(text, cwd);
     if (one) {
       add(one);
       continue;
@@ -7522,32 +8450,118 @@ var expandInputs = async (texts, cwd, rules) => {
   return [...found.values()];
 };
 
+// node_modules/novitora/dist/pipe.js
+import { createWriteStream as createWriteStream2, rmSync } from "node:fs";
+import { mkdtemp, rm as rm4 } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join as join5 } from "node:path";
+import { Transform } from "node:stream";
+import { pipeline as pipeline2 } from "node:stream/promises";
+var PipedFile = class {
+  ends;
+  folder;
+  isTaken = false;
+  /** A second Ctrl-C ends the program at once, and then nothing waits. */
+  removeNow = () => {
+    if (this.folder)
+      rmSync(this.folder, { recursive: true, force: true });
+  };
+  constructor(ends) {
+    this.ends = ends;
+  }
+  /** It can be read once, so only one thing can stand for it. */
+  take() {
+    if (this.isTaken)
+      throw new UsageError("Only one thing can come through the pipe, so - can stand only once.");
+    if (this.ends.isTerminal.stdin)
+      throw new UsageError("- reads a pipe, and there is none. Such as: cat report.docx | novitora convert - …");
+    this.isTaken = true;
+  }
+  get path() {
+    if (!this.folder)
+      throw new Error("The pipe was not read yet.");
+    return join5(this.folder, "file");
+  }
+  /** Reads it to its end. A pipe can have none, so it stops where the tool would refuse the file. */
+  async read(most, signal) {
+    if (!this.isTaken)
+      return;
+    this.folder = await mkdtemp(join5(tmpdir(), "novitora-"));
+    process.once("exit", this.removeNow);
+    let size = 0;
+    const count = new Transform({
+      transform(chunk, _, next) {
+        size += chunk.length;
+        if (most !== null && size > most)
+          next(new UsageError(`More than ${most} bytes came through the pipe, and the tool takes no bigger file.`));
+        else
+          next(null, chunk);
+      }
+    });
+    await pipeline2(this.ends.stdinBytes(), count, createWriteStream2(this.path, { mode: 384 }), { signal });
+    if (size === 0)
+      throw new UsageError("Nothing came through the pipe. Did the command before it fail?");
+  }
+  async remove() {
+    if (this.folder)
+      await rm4(this.folder, { recursive: true, force: true });
+    process.off("exit", this.removeNow);
+  }
+};
+var sendOn = async (download2, { stdoutBytes, isTerminal }, signal) => {
+  const stopped = new Promise((_, reject) => {
+    signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+  });
+  stopped.catch(() => {
+  });
+  const write2 = async (bytes) => {
+    try {
+      await Promise.race([stdoutBytes(bytes), stopped]);
+      return true;
+    } catch (error) {
+      if (["EPIPE", "ERR_STREAM_DESTROYED"].includes(error.code ?? ""))
+        return false;
+      throw error;
+    }
+  };
+  const text = new TextDecoder();
+  const shown = (bytes) => Buffer.from(text.decode(bytes, { stream: bytes !== void 0 }).replace(new RegExp("(?![\\n\\r\\t])\\p{Cc}", "gu"), "�"));
+  for await (const bytes of download2.stream) {
+    if (isTerminal.stdout && bytes.includes(0))
+      throw new NovitoraError("The result is no text, so it is not shown here. Pipe it on, or give --out a file.");
+    if (!await write2(isTerminal.stdout ? shown(bytes) : bytes))
+      return;
+  }
+  if (isTerminal.stdout)
+    await write2(shown());
+};
+
 // node_modules/novitora/dist/plan.js
-import { basename as basename5, dirname as dirname5, extname as extname3, join as join4 } from "node:path";
+import { basename as basename5, dirname as dirname5, extname as extname4, join as join7 } from "node:path";
 
 // node_modules/novitora/dist/results.js
 import { access, constants } from "node:fs/promises";
-import { basename as basename4, dirname as dirname4, extname as extname2, join as join3, resolve as resolve5 } from "node:path";
+import { basename as basename4, dirname as dirname4, extname as extname3, join as join6, resolve as resolve5 } from "node:path";
 
 // node_modules/novitora/dist/zip.js
-import { open } from "node:fs/promises";
+import { open as open2 } from "node:fs/promises";
 var sizesInZip = async (path2) => {
-  const file = await open(path2);
+  const file = await open2(path2);
   try {
     const { size } = await file.stat();
-    const read = async (start2, length2) => (await file.read(Buffer.alloc(length2), 0, length2, start2)).buffer;
-    const tail = await read(Math.max(0, size - 65557), Math.min(size, 65557));
+    const read2 = async (start2, length2) => (await file.read(Buffer.alloc(length2), 0, length2, start2)).buffer;
+    const tail = await read2(Math.max(0, size - 65557), Math.min(size, 65557));
     const end = tail.lastIndexOf("PK", void 0, "latin1");
     if (end < 0)
       return [];
     const [length, start] = [tail.readUInt32LE(end + 12), tail.readUInt32LE(end + 16)];
     if (start + length > size)
       return [];
-    const list = await read(start, length);
+    const list = await read2(start, length);
     const sizes = [];
-    for (let at = 0; at + 46 <= length; ) {
-      sizes.push(list.readUInt32LE(at + 24));
-      at += 46 + list.readUInt16LE(at + 28) + list.readUInt16LE(at + 30) + list.readUInt16LE(at + 32);
+    for (let at2 = 0; at2 + 46 <= length; ) {
+      sizes.push(list.readUInt32LE(at2 + 24));
+      at2 += 46 + list.readUInt16LE(at2 + 28) + list.readUInt16LE(at2 + 30) + list.readUInt16LE(at2 + 32);
     }
     return sizes;
   } finally {
@@ -7556,22 +8570,25 @@ var sizesInZip = async (path2) => {
 };
 
 // node_modules/novitora/dist/results.js
-var stemOf = (name) => basename4(name, extname2(name));
+var stemOf = (name) => basename4(name, extname3(name));
 var outOf = async ({ out, each }, cwd) => {
   if (out === void 0)
     return {};
   if (out.trim() === "")
     throw new UsageError("--out is empty. Is a variable not set?");
-  if (out === "-")
-    throw new UsageError("--out needs a file or a folder: results are not printed.");
+  if (out === "-") {
+    if (each)
+      throw new UsageError("--each can make several files, and the pipe takes one. Give --out a folder.");
+    return { pipe: true };
+  }
   const path2 = resolve5(cwd, out);
   const there = await infoOf(path2);
-  const isFolder = /[\\/]$/.test(out) || (there ? there.isDirectory() : extname2(path2) === "");
+  const isFolder = /[\\/]$/.test(out) || (there ? there.isDirectory() : extname3(path2) === "");
   if (!isFolder && each)
     throw new UsageError("--each can make several files, so --out has to be a folder. End it with /.");
   return isFolder ? { folder: path2 } : { file: path2 };
 };
-var checkFolder = async (folder) => {
+var checkFolder2 = async (folder) => {
   let there = folder;
   while (!await infoOf(there) && dirname4(there) !== there)
     there = dirname4(there);
@@ -7581,13 +8598,13 @@ var checkFolder = async (folder) => {
     throw new UsageError(`No file can be saved in ${there}: it is not writable. Say with --out where the results go.`);
   });
 };
-var joined = (stem, more, bytes) => {
+var joined2 = (stem, more, bytes) => {
   const letters = [...stem];
   while (letters.length > 1 && Buffer.byteLength(letters.join("") + more) > bytes)
     letters.pop();
   return letters.join("") + more;
 };
-var bodyOf = ({ input: input2, keepsEnding, more }, ending) => joined(keepsEnding && keyOf(extname2(input2)) !== keyOf(ending) ? input2 : stemOf(input2), more, 240);
+var bodyOf = ({ input: input2, keepsEnding, more }, ending) => joined2(keepsEnding && keyOf(extname3(input2)) !== keyOf(ending) ? input2 : stemOf(input2), more, 240);
 var endOf = (tool2, count) => count === 0 ? "" : `-${tool2}${count === 1 ? "" : `-${count}`}`;
 var freeEnd = (tool2, isFree) => {
   for (let count = 0; ; count++)
@@ -7599,10 +8616,10 @@ var pathFor = ({ file, folder, name: own, tool: tool2, isTaken }, name) => {
     return file;
   const given = basename4(name);
   const plain = ["", ".", ".."].includes(given) ? "result" : given;
-  const ending = extname2(plain);
+  const ending = extname3(plain);
   const pathWith = (end) => {
-    const body = own && ending ? bodyOf({ ...own, more: own.more + end }, ending) : joined(stemOf(plain), end, 255 - Buffer.byteLength(ending));
-    return join3(folder, oneLine(body + ending));
+    const body = own && ending ? bodyOf({ ...own, more: own.more + end }, ending) : joined2(stemOf(plain), end, 255 - Buffer.byteLength(ending));
+    return join6(folder, oneLine(body + ending));
   };
   return pathWith(freeEnd(tool2, (end) => !isTaken(pathWith(end))));
 };
@@ -7620,7 +8637,7 @@ var zipOf = ({ options, inputs }) => {
   const { file_name: wanted } = options;
   return `${typeof wanted === "string" ? wanted : stemOf(inputs[0]?.name ?? "result")}.zip`;
 };
-var isMisnamed = (job, { each, file }) => !each && file !== void 0 && mainOf(job).length > 1 && keyOf(extname2(file)) !== ".zip";
+var isMisnamed = (job, { each, file }) => !each && file !== void 0 && mainOf(job).length > 1 && keyOf(extname3(file)) !== ".zip";
 var placesOf = ({ files, place }) => {
   const own = pathsOf(files.map(([, one]) => one));
   const isTaken = (path2) => own.has(keyOf(path2));
@@ -7674,6 +8691,15 @@ var checkFree = async (path2, overwrite) => {
   if (there && !overwrite)
     throw new NovitoraError(`${path2} exists. Pass --overwrite to replace it, or --out to save elsewhere.`);
 };
+var pipeJob = async (client, job, ends, signal, tell) => {
+  const count = mainOf(job).length;
+  if (count === 0)
+    return false;
+  if (count > 1)
+    tell("The result is several files, so a ZIP goes into the pipe.");
+  await sendOn(await client.download(job, { signal }), ends, signal);
+  return true;
+};
 var saveJob = async (client, job, place, signal, { claimed = /* @__PURE__ */ new Set(), isKnown = false } = {}) => {
   const keep = async (download2) => {
     const path2 = pathFor(place, download2.name);
@@ -7707,10 +8733,10 @@ var saveJob = async (client, job, place, signal, { claimed = /* @__PURE__ */ new
 
 // node_modules/novitora/dist/plan.js
 var pairOf = (text, flag2, example) => {
-  const at = text.indexOf("=");
-  if (at < 1)
+  const at2 = text.indexOf("=");
+  if (at2 < 1)
     throw new UsageError(`${flag2} needs a name and a value, such as ${flag2} ${example}.`);
-  return [text.slice(0, at).trim(), text.slice(at + 1)];
+  return [text.slice(0, at2).trim(), text.slice(at2 + 1)];
 };
 var fieldsOf = async (flags, env3, stdin) => {
   const fields = {};
@@ -7745,13 +8771,13 @@ var fieldsOf = async (flags, env3, stdin) => {
   return fields;
 };
 var toolOf = async (client, name, fields, signal) => {
-  const formats = {};
+  const formats2 = {};
   if (name === "convert" && fields.to)
-    formats.to = String(fields.to);
+    formats2.to = String(fields.to);
   if (name === "convert" && fields.from_format)
-    formats.from_format = String(fields.from_format);
+    formats2.from_format = String(fields.from_format);
   try {
-    return await client.tools.get(name, formats, { signal });
+    return await client.tools.get(name, formats2, { signal });
   } catch (error) {
     if (error instanceof NotFoundError)
       throw new UsageError(`There is no tool \`${name}\`. \`novitora tools\` lists them.`);
@@ -7781,8 +8807,8 @@ var checkFields = (tool2, fields, files) => {
   if (tool2.needs_one_of.length > 0 && !tool2.needs_one_of.some(isGiven))
     throw new UsageError(`${tool2.name} needs at least one of these options: ${tool2.needs_one_of.join(", ")}.`);
 };
-var bare = (path2) => join4(dirname5(path2), stemOf(path2));
-var planTasks = async (tool2, fields, texts, flags, { client, cwd, signal }, warn) => {
+var bare = (path2) => join7(dirname5(path2), stemOf(path2));
+var planTasks = async (tool2, fields, texts, flags, { client, cwd, signal, pipe }, warn2) => {
   const first = flags.together ? tool2.file_fields.find((one) => one.max_files > 1) : tool2.file_fields[0];
   if (flags.together && !first)
     throw new UsageError(`${tool2.name} takes one file for each job, so --together does not fit.`);
@@ -7808,32 +8834,42 @@ var planTasks = async (tool2, fields, texts, flags, { client, cwd, signal }, war
       throw new UsageError(`${tool2.name} takes no file as \`${field}\`.`);
     if (beside.filter(([name]) => name === field).length === most)
       throw new UsageError(`${tool2.name} takes only ${most === 1 ? "one file" : `${most} files`} as \`${field}\`.`);
+    if (value === "-")
+      throw new UsageError("Only the file of the tool itself can come through the pipe, not one of --file.");
     const source = await sourceOf(value, cwd);
     if (!source)
       throw new UsageError(`No file at ${quotable(value)}.`);
     beside.push([field, source]);
   }
+  const format = fields.from_format;
+  const isPiped = main !== void 0 && texts.includes("-");
+  if (isPiped && !tool2.input_schema.properties?.from_format)
+    delete fields.from_format;
   checkFields(tool2, fields, /* @__PURE__ */ new Set([...main ? [main.name] : [], ...beside.map(([field]) => field)]));
   const out = await outOf(flags, cwd);
   const savesFiles = flags.wait && tool2.returns_files;
-  if (!savesFiles && (flags.out !== void 0 || flags.each))
-    warn(`${flags.wait ? `${tool2.name} makes no files` : "--no-wait only starts the jobs"}, so nothing is saved.`);
+  if (out.pipe && flags.json)
+    throw new UsageError("--json and --out - both write to the standard output. Take one of them.");
+  if (out.pipe && !flags.wait)
+    throw new UsageError("--no-wait only starts the job, so there is no result for the pipe. Leave --no-wait or --out - out.");
+  if (!savesFiles && !out.pipe && (flags.out !== void 0 || flags.each))
+    warn2(`${flags.wait ? `${tool2.name} makes no files` : "--no-wait only starts the jobs"}, so nothing is saved.`);
   const needsOut = savesFiles && flags.out === void 0;
   if (isTogether && needsOut)
     throw new UsageError("Say with --out what the one result becomes, such as --out all.pdf.");
   const isConvert = tool2.name === "convert" && !isTogether;
   const fits = async (endings2) => {
-    const formats = new Set(isConvert ? [] : main?.accepts);
+    const formats2 = new Set(isConvert ? [] : main?.accepts);
     if (isConvert)
       for await (const one of client.formats.list({ to: String(fields.to) }, { signal }))
-        formats.add(one.name);
+        formats2.add(one.name);
     const fitting = /* @__PURE__ */ new Set();
     for (const ending of endings2) {
-      const names = formats.has(ending) || ending === "" ? [ending] : [];
+      const names = formats2.has(ending) || ending === "" ? [ending] : [];
       if (names.length === 0)
         for await (const one of client.formats.list({ from_format: ending }, { signal }))
           names.push(one.name);
-      if (ending === "" ? fields.from_format !== void 0 : names.some((one) => formats.has(one)))
+      if (ending === "" ? fields.from_format !== void 0 : names.some((one) => formats2.has(one)))
         fitting.add(ending);
     }
     return fitting;
@@ -7843,20 +8879,21 @@ var planTasks = async (tool2, fields, texts, flags, { client, cwd, signal }, war
     needsOut,
     fits,
     wanted: isConvert ? `that can become ${fields.to}` : `that ${tool2.name} takes`,
-    warn
+    warn: warn2,
+    piped: () => pipedIn(pipe, format)
   }) : [];
-  const folderOf = ({ path: path2, below }) => out.folder ? join4(out.folder, isTogether ? "" : below) : path2 === void 0 ? cwd : dirname5(path2);
+  const folderOf = ({ path: path2, below }) => out.folder ? join7(out.folder, isTogether ? "" : below) : path2 === void 0 ? cwd : dirname5(path2);
   const endings = fields.to ? [`.${fields.to}`, ".zip"] : void 0;
   const made = /* @__PURE__ */ new Set();
-  for (const one of tool2.returns_files && !out.file ? found : []) {
+  for (const one of tool2.returns_files && !out.file && !out.pipe ? found : []) {
     if (!one.path || keyOf(dirname5(one.path)) !== keyOf(folderOf(one)))
       continue;
     for (const keepsEnding of [true, false]) {
       const name = { input: basename5(one.path), keepsEnding, more: `-${tool2.name}` };
-      made.add(keyOf(join4(folderOf(one), bodyOf(name, "*"))));
+      made.add(keyOf(join7(folderOf(one), bodyOf(name, "*"))));
     }
   }
-  const isMade = ({ path: path2 = "" }) => [bare(path2), bare(path2).replace(/-\d+$/, "")].some((one) => made.has(keyOf(one))) && (!endings || endings.some((one) => keyOf(one) === keyOf(extname3(path2))));
+  const isMade = ({ path: path2 = "" }) => [bare(path2), bare(path2).replace(/-\d+$/, "")].some((one) => made.has(keyOf(one))) && (!endings || endings.some((one) => keyOf(one) === keyOf(extname4(path2))));
   const sources = found.filter((one) => !isMade(one));
   const tasksOf = (sources2, kept = /* @__PURE__ */ new Map()) => {
     const taken = /* @__PURE__ */ new Map();
@@ -7864,19 +8901,19 @@ var planTasks = async (tool2, fields, texts, flags, { client, cwd, signal }, war
     const isTaken = (path2, ending, by) => (taken.get(keyOf(path2)) ?? []).some(([other, whose]) => (whose === void 0 || whose !== by) && (other === "*" || ending === "*" || other === keyOf(ending)));
     for (const { path: path2 } of [...sources2, ...beside.map(([, one]) => one)])
       if (path2)
-        take(bare(path2), extname3(path2));
+        take(bare(path2), extname4(path2));
     for (const path2 of [...kept.values()].flat())
-      take(bare(path2), extname3(path2));
+      take(bare(path2), extname4(path2));
     const isOurs = !isTogether && !fields.file_name;
-    const local2 = sources2.flatMap((one) => isOurs && one.path ? [{ one, input: basename5(one.path), key: keyOf(one.path) }] : []).sort((a, b) => a.key < b.key ? -1 : 1);
+    const local2 = sources2.flatMap((one) => isOurs && one.name ? [{ one, input: one.name, key: keyOf(one.path ?? one.name) }] : []).sort((a, b) => a.key < b.key ? -1 : 1);
     const stems = /* @__PURE__ */ new Map();
     for (const { one, input: input2 } of local2) {
-      const key = keyOf(join4(folderOf(one), stemOf(input2)));
+      const key = keyOf(join7(folderOf(one), stemOf(input2)));
       stems.set(key, (stems.get(key) ?? 0) + 1);
     }
     const names = /* @__PURE__ */ new Map();
     for (const { one, input: input2 } of local2) {
-      const stem = join4(folderOf(one), stemOf(input2));
+      const stem = join7(folderOf(one), stemOf(input2));
       if (flags.each) {
         take(stem, "*", one);
         continue;
@@ -7884,8 +8921,8 @@ var planTasks = async (tool2, fields, texts, flags, { client, cwd, signal }, war
       if (kept.has(one))
         continue;
       const keepsEnding = (stems.get(keyOf(stem)) ?? 0) > 1;
-      const placesOf2 = (more2) => (endings ?? [extname3(input2), "*"]).map((ending) => {
-        const path2 = join4(folderOf(one), bodyOf({ input: input2, keepsEnding, more: more2 }, ending));
+      const placesOf2 = (more2) => (endings ?? [extname4(input2), "*"]).map((ending) => {
+        const path2 = join7(folderOf(one), bodyOf({ input: input2, keepsEnding, more: more2 }, ending));
         return { path: path2, ending };
       });
       const more = freeEnd(tool2.name, (end) => !placesOf2(end).some(({ path: path2, ending }) => isTaken(path2, ending)));
@@ -7902,11 +8939,12 @@ var planTasks = async (tool2, fields, texts, flags, { client, cwd, signal }, war
         ...out.file ? { file: out.file } : {},
         folder: first2 ? folderOf(first2) : out.folder ?? cwd,
         name,
-        isTaken: (path2) => isTaken(bare(path2), extname3(path2), first2),
+        isTaken: (path2) => isTaken(bare(path2), extname4(path2), first2),
         each: flags.each === true,
-        overwrite: flags.overwrite === true
+        overwrite: flags.overwrite === true,
+        ...out.pipe ? { pipe: true } : {}
       };
-      const isKnown = savesFiles && (out.file || name && fields.to);
+      const isKnown = savesFiles && !out.pipe && (out.file || name && fields.to);
       return {
         files: [...files.map((one) => [main?.name, one]), ...beside],
         place,
@@ -7916,14 +8954,16 @@ var planTasks = async (tool2, fields, texts, flags, { client, cwd, signal }, war
     };
     return !main || isTogether ? [taskOf(sources2)] : sources2.map((one) => taskOf([one]));
   };
-  const check = (sources2) => {
+  const check = (sources2, certain = sources2) => {
     if (main && isTogether) {
       const least = sources2.some(({ value }) => /^job_/.test(String(value))) ? 1 : main.min_files;
       if (sources2.length < least || sources2.length > main.max_files)
         throw new UsageError(`${tool2.name} takes ${main.min_files} to ${main.max_files} files, not ${sources2.length}.`);
       return;
     }
-    if (sources2.length > 1) {
+    if (certain.length > 1) {
+      if (out.pipe)
+        throw new UsageError(`--out - takes one result, but there are ${sources2.length}. Give --out a folder instead.`);
       if (out.file)
         throw new UsageError(`--out ${flags.out} is one file, but there are ${sources2.length} results. End it with / for a folder.`);
       if (flags.each && needsOut)
@@ -7932,23 +8972,28 @@ var planTasks = async (tool2, fields, texts, flags, { client, cwd, signal }, war
         throw new UsageError(`\`file_name\` names one result, but there are ${sources2.length}.`);
     }
     const seen = /* @__PURE__ */ new Map();
-    for (const one of savesFiles ? sources2 : []) {
-      if (!one.path)
+    for (const one of savesFiles && !out.pipe ? certain : []) {
+      if (!one.name)
         continue;
-      const key = keyOf(join4(folderOf(one), flags.each ? stemOf(one.path) : basename5(one.path)));
+      const key = keyOf(join7(folderOf(one), flags.each ? stemOf(one.name) : one.name));
       const other = seen.get(key);
       if (other)
         throw new UsageError(`The results of ${other.shown} and ${one.shown} would have the same names in ${folderOf(one)}. Give each its own --out, or the folder they are in: it keeps its subfolders.`);
       seen.set(key, one);
     }
   };
-  return { sources, left: found.length - sources.length, tasksOf, check };
+  const checkFirst = (looksBack) => {
+    const places = new Set(sources.map((one) => keyOf(out.file ?? folderOf(one))));
+    const isCertain = ({ path: path2 }) => !path2 || !places.has(keyOf(out.file ? path2 : dirname5(path2))) || endings?.every((one) => keyOf(one) !== keyOf(extname4(path2)));
+    check(sources, looksBack ? sources.filter(isCertain) : sources);
+  };
+  return { sources, left: found.length - sources.length, tasksOf, check, checkFirst };
 };
 
 // node_modules/novitora/dist/run.js
 import { createHmac, randomUUID } from "node:crypto";
 import { readdir as readdir2 } from "node:fs/promises";
-import { dirname as dirname6, join as join5 } from "node:path";
+import { dirname as dirname6, join as join8 } from "node:path";
 var EXIT_OK = 0;
 var EXIT_FAILED = 1;
 var EXIT_USAGE = 2;
@@ -7966,6 +9011,8 @@ var nameOfWork = async (apiKey, tool2, fields, { files }) => {
 var describe = (error) => {
   const { code: code2, param, requestId } = error;
   const text = (value) => error instanceof NovitoraError && typeof value === "string" ? value : null;
+  if (error instanceof UsageError)
+    return { message: error.message, code: "wrong_command", param: null, request_id: null };
   return {
     message: error instanceof Error ? error.message : String(error),
     code: text(code2),
@@ -7973,6 +9020,16 @@ var describe = (error) => {
     request_id: text(requestId)
   };
 };
+var blankResult = (inputs = []) => ({
+  inputs,
+  job_id: null,
+  status: "not_started",
+  outputs: [],
+  data: null,
+  credits: null,
+  warnings: [],
+  error: null
+});
 var say = (io, text) => io.stderr(`novitora: ${oneLine(text)}
 `);
 var printPath = (io, path2) => io.stdout(`${oneLine(path2)}
@@ -8007,7 +9064,7 @@ var inLanes = async (items, lanes, work2) => {
   await Promise.all(Array.from({ length: Math.min(lanes, items.length) }, lane));
 };
 var firstOf = ({ files }) => files[0]?.[1];
-var findEarlier = async (tasks, nameOf2, { lanes, needsData }, { client, signal }) => {
+var findEarlier = async (tasks, nameOf3, { lanes, needsData }, { client, signal }) => {
   const folders = /* @__PURE__ */ new Map();
   const mayBeHere = async ({ files, place: { file, folder, name } }) => {
     if (file)
@@ -8016,7 +9073,7 @@ var findEarlier = async (tasks, nameOf2, { lanes, needsData }, { client, signal 
     folders.set(folder, inside2);
     const own = pathsOf(files.map(([, one]) => one));
     const start = name ? keyOf(stemOf(name.input)).slice(0, 50) : "";
-    return (await inside2).some((one) => keyOf(one).startsWith(start) && !own.has(keyOf(join5(folder, one))));
+    return (await inside2).some((one) => keyOf(one).startsWith(start) && !own.has(keyOf(join8(folder, one))));
   };
   const newestJob = async (reference) => {
     try {
@@ -8032,7 +9089,7 @@ var findEarlier = async (tasks, nameOf2, { lanes, needsData }, { client, signal 
   await inLanes(tasks, lanes, async (task) => {
     if (signal.aborted || !await mayBeHere(task))
       return;
-    const reference = await nameOf2(task).catch(() => void 0);
+    const reference = await nameOf3(task).catch(() => void 0);
     const job = reference === void 0 ? void 0 : await newestJob(reference);
     if (!job)
       return;
@@ -8047,14 +9104,20 @@ var isGone = (job) => job.outputs.some(({ status }) => status === "deleted");
 var runTool = async (name, texts, flags, context) => {
   const { client, io, signal } = context;
   const tell = (text) => say(io, text);
+  if (flags.options === "-" && texts.includes("-"))
+    throw new UsageError("Only one thing can come through the pipe: a file or the options. Give the other one by its path or with --option.");
   const fields = await fieldsOf(flags, context.env, io.stdin);
   const tool2 = await toolOf(client, name, fields, signal);
-  const formats = tool2.input_schema.properties?.to?.enum;
-  if (fields.to && formats?.length === 1)
-    fields.to = formats[0];
+  const formats2 = tool2.input_schema.properties?.to?.enum;
+  if (fields.to && formats2?.length === 1)
+    fields.to = formats2[0];
   const plan = await planTasks(tool2, fields, texts, flags, context, tell);
-  const nameOf2 = (task) => nameOfWork(context.apiKey, tool2.name, fields, task);
-  const found = tool2.returns_files && !fields.reference ? await findEarlier(plan.tasksOf(plan.sources), nameOf2, { lanes: flags.concurrency, needsData: flags.json === true }, context) : /* @__PURE__ */ new Map();
+  const looksBack = tool2.returns_files && !fields.reference && flags.out !== "-";
+  if (texts.includes("-"))
+    plan.checkFirst(looksBack);
+  await context.pipe.read(tool2.max_file_size, signal);
+  const nameOf3 = (task) => nameOfWork(context.apiKey, tool2.name, fields, task);
+  const found = looksBack ? await findEarlier(plan.tasksOf(plan.sources), nameOf3, { lanes: flags.concurrency, needsData: flags.json === true }, context) : /* @__PURE__ */ new Map();
   const isHere = new Set([...found.values()].flatMap(({ paths }) => paths.map(keyOf)));
   const own = plan.sources.filter(({ path: path2 }) => !path2 || !isHere.has(keyOf(path2)));
   const left = plan.left + plan.sources.length - own.length;
@@ -8064,10 +9127,10 @@ var runTool = async (name, texts, flags, context) => {
   const stays = /* @__PURE__ */ new Map();
   const claimed = /* @__PURE__ */ new Set();
   const before = flags.wait && !flags.again ? plan.tasksOf(own) : [];
-  for (const at of [0, 1, 2]) {
+  for (const at2 of [0, 1, 2]) {
     for (const task of before) {
       const job = found.get(firstOf(task))?.job;
-      const places = placesOf(task)[at];
+      const places = placesOf(task)[at2];
       if (!job || !places || stays.has(firstOf(task)))
         continue;
       if (flags.overwrite && !(isGone(job) && task.isFixed))
@@ -8086,17 +9149,7 @@ var runTool = async (name, texts, flags, context) => {
     const known = results.get(task);
     if (known)
       return known;
-    const inputs = task.files.map(([, one]) => one.shown);
-    const base = {
-      job_id: null,
-      status: "not_started",
-      outputs: [],
-      data: null,
-      credits: null,
-      warnings: [],
-      error: null
-    };
-    const result = { inputs, ...base };
+    const result = blankResult(task.files.map(([, one]) => one.shown));
     results.set(task, result);
     return result;
   };
@@ -8108,7 +9161,7 @@ var runTool = async (name, texts, flags, context) => {
       for (const path2 of paths)
         printPath(io, path2);
   };
-  const open2 = [];
+  const open3 = [];
   for (const task of tasks) {
     const job = found.get(firstOf(task))?.job;
     const paths = stays.get(firstOf(task));
@@ -8116,14 +9169,14 @@ var runTool = async (name, texts, flags, context) => {
       note(task, job);
       give(task, paths);
     } else
-      open2.push(task);
+      open3.push(task);
   }
   if (tool2.returns_files && flags.wait) {
-    const folders = open2.map(({ place }) => place.file === void 0 ? place.folder : dirname6(place.file));
+    const folders = open3.flatMap(({ place }) => place.pipe ? [] : [place.file === void 0 ? place.folder : dirname6(place.file)]);
     for (const folder of new Set(folders))
-      await checkFolder(folder);
+      await checkFolder2(folder);
   }
-  const kept = tasks.length - open2.length;
+  const kept = tasks.length - open3.length;
   let done = kept;
   let unsent = 0;
   let isHopeless = false;
@@ -8155,7 +9208,7 @@ var runTool = async (name, texts, flags, context) => {
           await checkFree(goal, flags.overwrite === true);
       }
       const many = new Set(tool2.file_fields.filter((one) => one.max_files > 1).map((one) => one.name));
-      reference = await nameOf2(task);
+      reference = await nameOf3(task);
       const input2 = { reference, ...fields };
       for (const [field, { value }] of task.files)
         input2[field] = many.has(field) ? [...input2[field] ?? [], value] : value;
@@ -8175,6 +9228,10 @@ var runTool = async (name, texts, flags, context) => {
         tell(`${about}${one.message}`);
       if (!hasEnded(ended))
         throw new NotReadyError(flags.maxWait);
+      if (task.place.pipe && await pipeJob(client, ended, io, signal, tell)) {
+        done++;
+        return;
+      }
       const isKnown = !flags.overwrite && found.get(firstOf(task))?.job.id === ended.id;
       const paths = await saveJob(client, ended, task.place, signal, { claimed, isKnown });
       give(task, paths);
@@ -8204,7 +9261,7 @@ var runTool = async (name, texts, flags, context) => {
       isHopeless ||= isForAll(error);
     }
   };
-  await inLanes(open2, flags.concurrency, work2);
+  await inLanes(open3, flags.concurrency, work2);
   if (isList)
     io.stdout(`${JSON.stringify(tasks.map(resultOf), null, 2)}
 `);
@@ -8232,8 +9289,507 @@ var runTool = async (name, texts, flags, context) => {
   return [EXIT_REFUSED, EXIT_FAILED, EXIT_NOT_READY].find((one) => ends.includes(one)) ?? EXIT_OK;
 };
 
-// node_modules/novitora/dist/version.js
-var VERSION2 = "1.1.1";
+// node_modules/novitora/dist/webhooks/listen.js
+import { setTimeout as sleep2 } from "node:timers/promises";
+
+// node_modules/novitora/dist/webhooks/deliver.js
+import { createHmac as createHmac2 } from "node:crypto";
+import * as http2 from "node:http";
+import * as https2 from "node:https";
+
+// node_modules/novitora/dist/webhooks/near.js
+import { lookup } from "node:dns";
+import { BlockList, isIP } from "node:net";
+import { networkInterfaces } from "node:os";
+import { promisify } from "node:util";
+var NETWORK = new BlockList();
+NETWORK.addSubnet("127.0.0.0", 8);
+NETWORK.addSubnet("10.0.0.0", 8);
+NETWORK.addSubnet("172.16.0.0", 12);
+NETWORK.addSubnet("192.168.0.0", 16);
+NETWORK.addAddress("::1", "ipv6");
+NETWORK.addSubnet("fc00::", 7, "ipv6");
+var isNear = (ip) => NETWORK.check(ip, isIP(ip) === 6 ? "ipv6" : "ipv4") || Object.values(networkInterfaces()).some((all) => all?.some(({ address }) => address === ip));
+var FarError = class extends Error {
+};
+var lookupNear = (name, options, done) => {
+  const host = name.toLowerCase().endsWith(".localhost") ? "localhost" : name;
+  lookup(host, { ...options, all: true }, (error, found) => {
+    const near = found?.filter(({ address }) => isNear(address)) ?? [];
+    const [first] = near;
+    if (error || !first)
+      return done(error ?? new FarError(`${name} is not in this network.`), "", 0);
+    if (options.all)
+      done(null, near);
+    else
+      done(null, first.address, first.family);
+  });
+};
+var findNear = promisify(lookupNear);
+var nearAddress = async (text) => {
+  const typed = text.trim();
+  const address = /^[a-z][a-z0-9+.-]*:\/\//i.test(typed) ? typed : `http://${typed}`;
+  const url = URL.canParse(address) ? new URL(address) : void 0;
+  if (!url || !["http:", "https:"].includes(url.protocol))
+    throw new UsageError(`"${quotable(text)}" is not an address such as localhost:3000/novitora.`);
+  if (url.username || url.password)
+    throw new UsageError("The address of your program cannot have a password in it.");
+  if (["0.0.0.0", "[::]"].includes(url.hostname))
+    url.hostname = "localhost";
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+  const far = new UsageError(`${host} is not on this computer or in its network. An event holds links that open without a key, so it goes nowhere else. For a server on the internet, make a webhook: https://novitora.com/docs/api/webhooks`);
+  if (isIP(host)) {
+    if (!isNear(host))
+      throw far;
+    return url;
+  }
+  await findNear(host, { all: true }).catch((error) => {
+    throw error instanceof FarError ? far : new UsageError(`There is no computer called ${host} here.`);
+  });
+  return url;
+};
+
+// node_modules/novitora/dist/webhooks/deliver.js
+var TIMEOUT_MS = 15e3;
+var MOST_BYTES = 16 * 1024;
+var MOST_SHOWN = 200;
+var FIRST_PAUSE_SECONDS = 5;
+var LONGEST_PAUSE_SECONDS2 = 12 * 60 * 60;
+var signed = (id, body, secret) => {
+  const seconds2 = String(Math.floor(Date.now() / 1e3));
+  const key = Buffer.from(secret.slice("whsec_".length), "base64");
+  const signature = createHmac2("sha256", key).update(`${id}.${seconds2}.${body}`).digest("base64");
+  return { "webhook-id": id, "webhook-timestamp": seconds2, "webhook-signature": `v1,${signature}` };
+};
+var post = (url, headers, body, signal) => new Promise((resolve6, reject) => {
+  const began = performance.now();
+  const options = {
+    method: "POST",
+    headers: { ...headers, "content-length": String(Buffer.byteLength(body)) },
+    lookup: lookupNear,
+    // One of its own: the shared one may send everything through a proxy.
+    agent: false,
+    signal
+  };
+  if (/^(.+\.)?localhost$|^127(\.\d+){3}$|^\[::1\]$/i.test(url.hostname))
+    options.rejectUnauthorized = false;
+  const request = (url.protocol === "https:" ? https2 : http2).request(url, options, (message) => {
+    const ms = Math.round(performance.now() - began);
+    const { statusCode: status = 0, headers: received } = message;
+    const chunks = [];
+    let size = 0;
+    const end = () => {
+      resolve6({ status, headers: received, body: Buffer.concat(chunks).toString("utf8"), ms });
+      message.destroy();
+    };
+    message.on("error", end);
+    if (status >= 200 && status < 300)
+      return end();
+    message.on("end", end);
+    message.on("data", (chunk) => {
+      chunks.push(chunk);
+      size += chunk.length;
+      if (size >= MOST_BYTES)
+        end();
+    });
+  });
+  request.on("error", reject);
+  request.end(body);
+});
+var LETTERS = { lt: "<", gt: ">", quot: '"', "#39": "'", nbsp: " ", amp: "&" };
+var firstLine = (type2, body) => {
+  let text = body;
+  if (/html/i.test(type2)) {
+    text = text.replace(/<(head|style|script)\b[\s\S]*?<\/\1>/gi, "").replace(/<[^>]*>/g, "\n").replace(/&(lt|gt|quot|#39|nbsp|amp);/g, (_, name) => LETTERS[name]);
+  } else if (/json/i.test(type2)) {
+    try {
+      text = JSON.stringify(JSON.parse(text));
+    } catch {
+    }
+  } else if (type2 && !/^\s*text\//i.test(type2))
+    return "";
+  const line = text.split(/[\r\n]+/).find((one) => one.trim() !== "") ?? "";
+  const plain = oneLine(line).trim();
+  return plain.length > MOST_SHOWN ? `${plain.slice(0, MOST_SHOWN)}…` : plain;
+};
+var pauseSeconds = (status, asked) => {
+  if (![429, 503].includes(status) || !asked)
+    return FIRST_PAUSE_SECONDS;
+  const seconds2 = /^\d+$/.test(asked) ? Number(asked) : Math.ceil((Date.parse(asked) - Date.now()) / 1e3);
+  return Math.min(Math.max(seconds2 || 0, FIRST_PAUSE_SECONDS), LONGEST_PAUSE_SECONDS2);
+};
+var inWords = (seconds2) => seconds2 < 120 ? `${seconds2} s` : seconds2 < 7200 ? `${Math.round(seconds2 / 60)} min` : `${Math.round(seconds2 / 3600)} h`;
+var again = (seconds2) => `   Novitora would try again after ${inWords(seconds2)}`;
+var describe2 = ({ status, headers, body, ms }) => {
+  const answer = `${status} in ${ms} ms`;
+  if (status >= 200 && status < 300)
+    return answer;
+  const said = firstLine(String(headers["content-type"] ?? ""), body);
+  const parts = [answer];
+  if (status >= 300 && status < 400) {
+    const { location } = headers;
+    parts.push(`it leads to ${location ? oneLine(quotable(location)) : "another address"}, and redirects are not followed`);
+  } else if (said)
+    parts.push(`your server says: ${said}`);
+  const next = status === 410 ? "   Novitora would not call this address again" : again(pauseSeconds(status, headers["retry-after"]));
+  return parts.join("   ") + next;
+};
+var whyNot = (error, url) => {
+  const { code: code2 } = error;
+  if (code2 === "ECONNREFUSED")
+    return `nothing listens at ${url.host}`;
+  if (code2 === "ECONNRESET")
+    return "the connection broke off";
+  return error instanceof Error && error.message ? oneLine(error.message) : "the connection failed";
+};
+var deliver = async (event, { url, secret, signal }) => {
+  const body = JSON.stringify(event);
+  const headers = {
+    "content-type": "application/json",
+    "user-agent": "Novitora-Webhooks/1.0",
+    ...signed(event.id, body, secret)
+  };
+  const clock = new AbortController();
+  const timer = setTimeout(() => clock.abort(), TIMEOUT_MS);
+  const stop2 = () => clock.abort();
+  signal.addEventListener("abort", stop2, { once: true });
+  try {
+    signal.throwIfAborted();
+    const answer = await post(url, headers, body, clock.signal);
+    signal.throwIfAborted();
+    return { status: answer.status, text: describe2(answer) };
+  } catch (error) {
+    signal.throwIfAborted();
+    const why = clock.signal.aborted ? `within ${TIMEOUT_MS / 1e3} seconds` : `(${whyNot(error, url)})`;
+    return { status: null, text: `no answer ${why}${again(FIRST_PAUSE_SECONDS)}` };
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", stop2);
+  }
+};
+var pad = (value) => String(value).padStart(2, "0");
+var lineOf = (event, { text }) => {
+  const now2 = /* @__PURE__ */ new Date();
+  const time = [now2.getHours(), now2.getMinutes(), now2.getSeconds()].map(pad).join(":");
+  return `${time}  ${event.type.padEnd(14)}  ${event.data.id}  ${text}
+`;
+};
+
+// node_modules/novitora/dist/webhooks/settings.js
+import { randomBytes as randomBytes4 } from "node:crypto";
+import { link, mkdir as mkdir3, readFile as readFile2, rename as rename3, rm as rm5, writeFile as writeFile2 } from "node:fs/promises";
+import { homedir as homedir2 } from "node:os";
+import { dirname as dirname7, join as join9 } from "node:path";
+var pathIn = (env3) => {
+  const windows = process.platform === "win32" ? env3.APPDATA : void 0;
+  return join9(env3.XDG_CONFIG_HOME || windows || join9(homedir2(), ".config"), "novitora", "webhook.json");
+};
+var read = async (path2) => {
+  let text;
+  try {
+    text = await readFile2(path2, "utf8");
+  } catch (error) {
+    if (error.code === "ENOENT")
+      return void 0;
+    throw error;
+  }
+  try {
+    const { secret, to } = JSON.parse(text);
+    if (typeof secret === "string" && /^whsec_[A-Za-z0-9+/]{43}=$/.test(secret))
+      return { secret, ...typeof to === "string" ? { to } : {} };
+  } catch {
+  }
+  throw new UsageError(`${path2} holds no secret any more. Delete it, and a new secret is made.`);
+};
+var write = async (path2, settings, isFirst) => {
+  await mkdir3(dirname7(path2), { recursive: true, mode: 448 });
+  const part = `${path2}.${randomBytes4(6).toString("hex")}`;
+  try {
+    await writeFile2(part, `${JSON.stringify(settings, null, 2)}
+`, { flag: "wx", mode: 384 });
+    if (!isFirst)
+      return await rename3(part, path2);
+    await link(part, path2).catch((error) => {
+      if (error.code !== "EEXIST")
+        return rename3(part, path2);
+    });
+  } finally {
+    await rm5(part, { force: true });
+  }
+};
+var settingsOf = async (env3, to) => {
+  const path2 = pathIn(env3);
+  try {
+    const known = await read(path2);
+    if (!known)
+      await write(path2, { secret: `whsec_${randomBytes4(32).toString("base64")}` }, true);
+    const settings = known ?? await read(path2);
+    if (to !== void 0 && settings.to !== to) {
+      settings.to = to;
+      await write(path2, settings, false);
+    }
+    return { ...settings, isNew: !known };
+  } catch (error) {
+    if (error instanceof UsageError)
+      throw error;
+    const { code: code2 } = error;
+    throw new UsageError(`The secret for this computer cannot be kept in ${path2} (${code2}). XDG_CONFIG_HOME names another folder.`);
+  }
+};
+
+// node_modules/novitora/dist/webhooks/listen.js
+var EVERY_MS = 2e3;
+var BATCHES_EVERY = 5;
+var OVERLAP_MS = 6e4;
+var LANES = 8;
+var READS_EACH_LOOK = 20;
+var LOOK = { retries: false, timeout: 1e4 };
+var UNITS = { s: 1e3, m: 6e4, h: 36e5, d: 864e5 };
+var durationOf = (text) => {
+  const [, count, unit] = /^(\d+)([smhd])$/.exec(text.trim()) ?? [];
+  const ms = Number(count) * (UNITS[unit ?? ""] ?? Number.NaN);
+  if (!(ms <= 36500 * 864e5))
+    throw new UsageError(`--since is a time such as 30m, 1h or 2d, not "${quotable(text)}".`);
+  return ms;
+};
+var eventsOf = (texts = []) => {
+  const names = texts.flatMap((one) => one.split(",")).map((one) => one.trim());
+  const wrong = names.find((one) => !EVENTS.includes(one));
+  if (wrong !== void 0)
+    throw new UsageError(`There is no event "${quotable(wrong)}". There are ${EVENTS.join(", ")}.`);
+  return new Set(names.length > 0 ? names : EVENTS);
+};
+var sightOf = ({ test, caller }) => {
+  const world = test ? "test" : "live";
+  const other = test ? "live" : "test";
+  const name = `"${oneLine(caller.name)}"`;
+  if (caller.type === "app")
+    return `Signed in with ${name} (${world}). It sees only the ${world} jobs that ${name} itself started for you. If your program uses an API key, use that key here.`;
+  const whose = { team: "a key of the team", person: "a personal key" }[caller.owner] ?? "a key";
+  const key = `Uses the key ${name} (${world}, ${whose}, ${caller.scopes.includes("read") ? "with" : "without"} the right "read").`;
+  const not = `It sees no ${other} jobs.`;
+  if (!caller.scopes.includes("read"))
+    return `${key} It sees only the ${world} jobs that this key itself started. If your program uses another key, use that one here, or one of the team with the right "read".`;
+  if (caller.owner === "person")
+    return `${key} It sees the ${world} jobs that its owner started, with any key or app. ${not} If your program uses a key of the team, use that one here.`;
+  if (caller.owner === "team")
+    return `${key} It sees every ${world} job of the team, whoever started it. ${not}`;
+  return key;
+};
+var timeOfTheApi = async (client, options) => {
+  try {
+    await client.jobs.get("job_0", {}, options);
+  } catch (error) {
+    if (!(error instanceof NotFoundError))
+      throw error;
+    const time = Date.parse(error.headers.get("date") ?? "");
+    if (!Number.isNaN(time))
+      return time;
+  }
+  throw new Error("The API did not say what time it is.");
+};
+var usualOf = ({ name }) => name === "job" ? 1 : BATCHES_EVERY;
+var listen = async (flags, context, everyMs = EVERY_MS) => {
+  const { client, io, env: env3 } = context;
+  const url = await nearAddress(flags.to);
+  const wanted = eventsOf(flags.events);
+  const since = flags.since === void 0 ? void 0 : durationOf(flags.since);
+  const { secret } = await settingsOf(env3, url.href);
+  const end = new AbortController();
+  const stop2 = () => end.abort();
+  context.signal.addEventListener("abort", stop2, { once: true });
+  const { signal } = end;
+  const head = (text) => io.stderr(`${oneLine(text)}
+`);
+  let isAway = false;
+  const ask2 = async (call, pause = everyMs) => {
+    for (; ; ) {
+      const own = new AbortController();
+      const cut = () => own.abort();
+      signal.addEventListener("abort", cut, { once: true });
+      try {
+        signal.throwIfAborted();
+        const answer = await call({ ...LOOK, signal: own.signal });
+        if (isAway)
+          say(io, "the API answers again. Nothing was missed.");
+        isAway = false;
+        return answer;
+      } catch (error) {
+        const isNo = error instanceof APIError && error.status < 500 && ![408, 425, 429].includes(error.status);
+        if (signal.aborted || isNo || !(error instanceof NovitoraError))
+          throw error;
+        if (!isAway)
+          sayError(io, "the API does not answer, so this tries again until it does. ", describe(error));
+        isAway = true;
+        const asked = error instanceof APIError ? (error.retryAfter ?? 0) * 1e3 : 0;
+        await sleep2(Math.max(pause, asked), void 0, { signal });
+      } finally {
+        signal.removeEventListener("abort", cut);
+      }
+    }
+  };
+  const waiting = [];
+  let busy = 0;
+  let nextRead = 0;
+  let fail2 = () => {
+  };
+  const failed = new Promise((_, reject) => {
+    fail2 = reject;
+  });
+  const hand = async ({ name, id }) => {
+    const now2 = performance.now();
+    nextRead = Math.max(nextRead + everyMs / READS_EACH_LOOK, now2);
+    if (nextRead > now2)
+      await sleep2(nextRead - now2, void 0, { signal });
+    const read2 = async (options) => {
+      try {
+        if (name === "job")
+          return await client.jobs.get(id, {}, options);
+        return await client.batches.get(id, {}, options);
+      } catch (error) {
+        if (error instanceof NotFoundError)
+          return void 0;
+        throw error;
+      }
+    };
+    const ended = await ask2(read2);
+    if (!ended)
+      return say(io, `${id} was deleted before its event went out.`);
+    const event = eventOf(name, ended);
+    io.stdout(lineOf(event, await deliver(event, { url, secret, signal })));
+  };
+  const fill = () => {
+    while (busy < LANES && !signal.aborted) {
+      const one = waiting.shift();
+      if (!one)
+        return;
+      busy++;
+      hand(one).then(() => {
+        busy--;
+        fill();
+      }, fail2);
+    }
+  };
+  const look = async (kind) => {
+    const pause = usualOf(kind) * everyMs;
+    const query = { finished: true, finished_after: new Date(kind.from).toISOString(), limit: 100 };
+    const now2 = kind.pages > 1 ? await ask2((options) => timeOfTheApi(client, options), pause) : 0;
+    let count = 0;
+    const found = await ask2(async (options) => {
+      count = 0;
+      const news = /* @__PURE__ */ new Map();
+      const add = (id, status, at2, isAlone = true) => {
+        count++;
+        if (kind.seen.has(id))
+          return;
+        const isWanted = isAlone && wanted.has(`${kind.name}.${status}`);
+        news.set(id, { name: kind.name, id, at: Date.parse(at2 ?? ""), isWanted });
+      };
+      if (kind.name === "batch") {
+        for await (const one of client.batches.list(query, options))
+          add(one.id, one.status, one.finished_at);
+      } else {
+        for await (const one of client.jobs.list(query, options))
+          add(one.id, one.status, one.finished_at, !one.batch_id);
+      }
+      return [...news.values()];
+    }, pause);
+    kind.pages = found.length > 0 ? 1 : Math.ceil(count / 100);
+    let newest = Math.max(kind.from + OVERLAP_MS, now2);
+    for (const { id, at: at2 } of found) {
+      kind.seen.set(id, at2);
+      newest = Math.max(newest, at2);
+    }
+    kind.from = newest - OVERLAP_MS;
+    for (const [id, at2] of kind.seen)
+      if (at2 < kind.from)
+        kind.seen.delete(id);
+    return found.reverse().filter((one) => one.isWanted).sort((a, b) => a.at - b.at);
+  };
+  const watch = async () => {
+    const account = await client.account.get({ signal });
+    head(sightOf(account));
+    head(`Secret for this computer: ${secret}   (set it as NOVITORA_WEBHOOK_SECRET)`);
+    const start = await timeOfTheApi(client, { signal }) - (since ?? 0);
+    const names = ["job", "batch"].filter((name) => [...wanted].some((one) => one.startsWith(name)));
+    const kinds = names.map((name) => ({ name, from: start - OVERLAP_MS, pages: 1, seen: /* @__PURE__ */ new Map() }));
+    const give = (found) => {
+      for (const one of found)
+        if (one.at >= start)
+          waiting.push(one);
+      fill();
+    };
+    for (const kind of kinds)
+      give(await look(kind));
+    head(`Waits for events and hands them to ${quotable(url.href)}. Ctrl-C ends it.`);
+    const follow = async (kind) => {
+      for (let next = performance.now(); ; ) {
+        const looks = Math.max(usualOf(kind), kind.pages > 1 ? kind.pages + 1 : 1);
+        next = Math.max(next + everyMs * looks, performance.now());
+        await sleep2(Math.max(next - performance.now(), 0), void 0, { signal });
+        give(await look(kind));
+      }
+    };
+    return await Promise.race(kinds.map(follow));
+  };
+  try {
+    return await Promise.race([watch(), failed]);
+  } finally {
+    const left = waiting.length + busy;
+    end.abort();
+    context.signal.removeEventListener("abort", stop2);
+    if (left > 0)
+      say(io, `${left} ${left === 1 ? "event was" : "events were"} not handed over. With --since they come again.`);
+  }
+};
+
+// node_modules/novitora/dist/webhooks/trigger.js
+var trigger = async (name, flags, { io, env: env3, signal }) => {
+  const type2 = name ?? (flags.code === void 0 ? "job.succeeded" : "job.failed");
+  const types = [...EVENTS, TEST_EVENT];
+  if (!types.includes(type2))
+    throw new UsageError(`There is no event "${quotable(type2)}". There are ${types.join(", ")}.`);
+  if (flags.code !== void 0 && type2 !== "job.failed")
+    throw new UsageError("--code says why a job failed, so it goes with job.failed.");
+  const code2 = flags.code ?? "file_damaged";
+  if (!/^[a-z][a-z0-9_]*$/.test(code2))
+    throw new UsageError("--code is a code such as password_required.");
+  const given = flags.to === void 0 ? void 0 : await nearAddress(flags.to);
+  const { secret, to, isNew } = await settingsOf(env3);
+  const tellSecret = () => io.stderr(`Secret for this computer: ${secret}   (set it as NOVITORA_WEBHOOK_SECRET)
+`);
+  if (isNew)
+    tellSecret();
+  if (!given && to === void 0)
+    throw new UsageError("Say with --to where your program listens, such as --to localhost:3000/novitora.");
+  const url = given ?? await nearAddress(to);
+  if (!given)
+    say(io, `hands it to ${quotable(url.href)}, as the last \`listen\` did.`);
+  const event = sampleEvent(type2, { code: code2, isLate: flags.late === true, now: Date.now() });
+  const signs = flags.wrongSignature ? `whsec_${Buffer.alloc(32).toString("base64")}` : secret;
+  const statuses = [];
+  for (let count = flags.twice ? 2 : 1; count > 0; count--) {
+    const outcome = await deliver(event, { url, secret: signs, signal });
+    io.stdout(lineOf(event, outcome));
+    statuses.push(outcome.status);
+  }
+  const isTaken = statuses.every((one) => one !== null && one >= 200 && one < 300);
+  const isRefused2 = statuses.every((one) => one !== null && [400, 401, 403].includes(one));
+  if (flags.wrongSignature) {
+    if (isTaken)
+      say(io, "your program took an event with a wrong signature. Anybody could send it one, so it has to check them first.");
+    else if (isRefused2)
+      say(io, "that is right: the signature was wrong, and your program refused the event.");
+    else if (!statuses.includes(null))
+      say(io, "a program that checks the signature answers 400, 401 or 403 here.");
+    return isRefused2 ? EXIT_OK : EXIT_FAILED;
+  }
+  if (isTaken && flags.twice)
+    say(io, `both calls had the id ${event.id}. Your program has to count that event once.`);
+  if (!isNew && isRefused2)
+    tellSecret();
+  return isTaken ? EXIT_OK : EXIT_FAILED;
+};
 
 // node_modules/novitora/dist/program.js
 var wholeNumber = (value) => {
@@ -8257,7 +9813,19 @@ var readStdin = async () => {
 var processIo = {
   stdout: (text) => process.stdout.write(text),
   stderr: (text) => process.stderr.write(text),
-  stdin: readStdin
+  stdin: readStdin,
+  stdinBytes: () => process.stdin,
+  stdoutBytes: (bytes) => new Promise((resolve6, reject) => {
+    process.stdout.write(bytes, (error) => error ? reject(error) : resolve6());
+  }),
+  isTerminal: {
+    get stdin() {
+      return process.stdin.isTTY === true;
+    },
+    get stdout() {
+      return process.stdout.isTTY === true;
+    }
+  }
 };
 var EXAMPLES = `
 Examples:
@@ -8268,17 +9836,26 @@ Examples:
   $ novitora run merge-pdf cover.pdf report.pdf --out all.pdf
   $ novitora run split-pdf https://example.com/book.pdf -O every=6 --each --out chapters/
   $ novitora tools compress-pdf
+  $ novitora listen --to localhost:3000/novitora
+  $ cat report.docx | novitora convert - --from docx --to pdf --out - > report.pdf
+
+A folder stands for all files in it that fit, those of its subfolders too, and --out keeps the subfolders.
+After a stop or a crash the same command goes on where it was, and nothing is paid twice. With --json, \`run\` and \`convert\` print a
+list with an entry for each job: \`error\` says why one failed. Nothing ever asks a question.
+Something does not work? \`novitora doctor\` looks at the key, the network and the folder, and says what to do.
 
 Exit codes: 0 done, 1 a file failed, 2 wrong command line, 3 key, credits or a limit, 4 not ready within --max-wait,
 130 stopped.
 
 Docs: https://novitora.com/docs/api/cli`;
-var buildProgram = (run2, io, done) => {
+var buildProgram = (run2, io, pipe, heard, done) => {
   const env3 = run2.env ?? process.env;
   const cwd = run2.cwd ?? process.cwd();
   const signal = run2.signal ?? new AbortController().signal;
   const program2 = new Command();
-  program2.name("novitora").description("Convert, compress, merge, split and edit files with the Novitora API.").version(VERSION2, "-v, --version").showHelpAfterError("Add --help to see how it is used.").exitOverride().configureOutput({ writeOut: io.stdout, writeErr: io.stderr }).addHelpText("after", EXAMPLES);
+  program2.name("novitora").description("Convert, compress, merge, split and edit files with the Novitora API.").version(VERSION2, "-v, --version").showHelpAfterError("Add --help to see how it is used.").exitOverride().configureOutput({ writeOut: io.stdout, writeErr: io.stderr }).addHelpText("after", EXAMPLES).hook("preSubcommand", (_, one) => {
+    heard.command = [one.name()];
+  });
   const contextFor = (needsKey = true) => {
     const apiKey = env3.NOVITORA_API_KEY?.trim();
     if (needsKey && !apiKey) {
@@ -8292,16 +9869,16 @@ var buildProgram = (run2, io, done) => {
         userAgent: [env3.NOVITORA_USER_AGENT, `novitora-cli/${VERSION2}`].filter(Boolean).join(" "),
         ...run2.client
       });
-      return { client, apiKey: apiKey ?? "", io, env: env3, cwd, signal };
+      return { client, apiKey: apiKey ?? "", io, env: env3, cwd, signal, pipe };
     } catch (error) {
       throw new UsageError(error.message.replace(/^baseURL\b/, "NOVITORA_BASE_URL"));
     }
   };
   const print = (value) => io.stdout(`${JSON.stringify(value, null, 2)}
 `);
-  const withRunOptions = (command) => command.option("-t, --to <format>", "the format to make, such as pdf, webp or mp3").option("-f, --from <format>", "the format of the files, when their names do not say it").option("-O, --option <name=value>", "an option of the tool; repeat it for more", collect).option("-E, --option-env <name=VARIABLE>", "an option from an environment variable, such as a password", collect).option("--options <json>", "options as a JSON object; - reads it from the standard input").option("-F, --file <field=path>", "a file for another field of the tool, such as subtitles=film.srt", collect).option("-o, --out <path>", "a folder for the results, or the file when there is one result").option("--each", "save every file of a job on its own instead of one ZIP").option("--together", "one job with all the files, such as several pictures in one PDF").option("--overwrite", "replace files that exist").option("--again", "do the same work once more; it costs again").option("--json", "print one JSON list instead of paths").option("--no-wait", "only start the jobs and print their ids").option("--max-wait <seconds>", "stop waiting for a job after this long; the job goes on", seconds).option("-c, --concurrency <number>", "files at the same time", wholeNumber, 8);
-  withRunOptions(program2.command("run")).description("Run a tool on files, folders, patterns or https:// links. `novitora tools` lists the tools.").argument("<tool>", "such as compress-pdf").argument("[files...]", 'such as report.pdf, photos/ or "docs/*.docx"').action(async (tool2, files, flags) => done(await runTool(tool2, files, flags, contextFor())));
-  withRunOptions(program2.command("convert")).description("Turn files into another format. Short for `novitora run convert`.").argument("[files...]", 'such as report.docx, letters/ or "docs/*.docx"').action(async (files, flags) => done(await runTool("convert", files, flags, contextFor())));
+  const withRunOptions = (command) => command.option("-t, --to <format>", "the format to make, such as pdf, webp or mp3").option("-f, --from <format>", "the format of the files, when their names do not say it").option("-O, --option <name=value>", "an option of the tool; repeat it for more", collect).option("-E, --option-env <name=VARIABLE>", "an option from an environment variable, such as a password", collect).option("--options <json>", "options as a JSON object; - reads it from the standard input").option("-F, --file <field=path>", "a file for another field of the tool, such as subtitles=film.srt", collect).option("-o, --out <path>", "a folder for the results, or the file when there is one result; - writes it to the standard output").option("--each", "save every file of a job on its own instead of one ZIP").option("--together", "one job with all the files, such as several pictures in one PDF").option("--overwrite", "replace files that exist").option("--again", "do the same work once more; it costs again").option("--json", "print one JSON list instead of paths").option("--no-wait", "only start the jobs and print their ids").option("--max-wait <seconds>", "stop waiting for a job after this long; the job goes on", seconds).option("-c, --concurrency <number>", "files at the same time", wholeNumber, 8);
+  withRunOptions(program2.command("run")).description("Run a tool on files, folders, patterns or https:// links. `novitora tools` lists the tools.").argument("<tool>", "such as compress-pdf").argument("[files...]", 'such as report.pdf, photos/ or "docs/*.docx"; - reads the standard input').action(async (tool2, files, flags) => done(await runTool(tool2, files, flags, contextFor())));
+  withRunOptions(program2.command("convert")).description("Turn files into another format. Short for `novitora run convert`.").argument("[files...]", 'such as report.docx, letters/ or "docs/*.docx"; - reads the standard input').action(async (files, flags) => done(await runTool("convert", files, flags, contextFor())));
   program2.command("tools").description("List the tools, or show what one of them takes.").argument("[tool]").option("-f, --from <format>", "for convert: only what fits files of this format").option("-t, --to <format>", "for convert: only what fits this new format").option("--json", "print as JSON").action(async (name, flags) => {
     const { client } = contextFor(false);
     if (!name) {
@@ -8369,7 +9946,9 @@ ${tool2.docs_url}
       done(EXIT_FAILED);
     }
   });
-  const jobs = program2.command("jobs").description("List, read, fetch, cancel or delete jobs.");
+  const jobs = program2.command("jobs").description("List, read, fetch, cancel or delete jobs.").hook("preSubcommand", (_, one) => {
+    heard.command = ["jobs", one.name()];
+  });
   jobs.command("list").description("List the newest jobs.").option("--status <status>", "only jobs in this state, such as failed").option("--tool <tool>", "only jobs of this tool").option("--reference <text>", "only jobs with this reference").option("-n, --limit <number>", "how many", wholeNumber, 20).option("--json", "print as JSON").action(async (flags) => {
     const { json, limit, ...query } = flags;
     const found = [];
@@ -8384,74 +9963,148 @@ ${tool2.docs_url}
       io.stdout(`${one.id}  ${one.status.padEnd(9)}  ${one.created_at}  ${one.tool}
 `);
   });
-  jobs.command("get").description("Print a job as JSON.").argument("<id>").action(async (id) => {
+  jobs.command("get").description("Print a job as JSON.").argument("<id>").option("--json", "print as JSON, which it does in any case").action(async (id) => {
     const job = await contextFor().client.jobs.get(id, {}, { signal });
     print(job);
     if (job.status === "failed")
       done(EXIT_FAILED);
   });
-  jobs.command("wait").description("Wait for a job and save its result.").argument("<id>").option("-o, --out <path>", "a folder, or the file to save it as; the current folder when left out").option("--each", "save every file on its own instead of one ZIP").option("--overwrite", "replace files that exist").option("--max-wait <seconds>", "stop waiting after this long; the job goes on", seconds).action(async (id, flags) => {
+  jobs.command("wait").description("Wait for a job and save its result.").argument("<id>").option("-o, --out <path>", "a folder, or the file to save it as; - is the standard output; else the current folder").option("--each", "save every file on its own instead of one ZIP").option("--overwrite", "replace files that exist").option("--max-wait <seconds>", "stop waiting after this long; the job goes on", seconds).option("--json", "print one JSON list instead of paths").action(async (id, flags) => {
     const context = contextFor();
     const out = await outOf(flags, cwd);
-    const folder = out.folder ?? (out.file ? dirname7(out.file) : cwd);
-    if (flags.out !== void 0)
-      await checkFolder(folder);
+    if (out.pipe && flags.json)
+      throw new UsageError("--json and --out - both write to the standard output. Take one of them.");
+    const folder = out.folder ?? (out.file ? dirname8(out.file) : cwd);
+    if (flags.out !== void 0 && !out.pipe)
+      await checkFolder2(folder);
     if (out.file)
       await checkFree(out.file, flags.overwrite === true);
     const maxWait = flags.maxWait === void 0 ? {} : { maxWait: flags.maxWait * 1e3 };
-    const job = await context.client.wait(id, { signal, ...maxWait });
-    if (!hasEnded(job))
-      throw new NotReadyError(flags.maxWait);
-    if (job.output_count > 0)
-      await checkFolder(folder);
-    const place = {
-      folder,
-      name: void 0,
-      isTaken: () => false,
-      tool: job.tool,
-      overwrite: flags.overwrite === true,
-      each: flags.each === true,
-      ...out
-    };
-    const paths = await saveJob(context.client, job, place, signal);
-    for (const path2 of paths)
-      printPath(io, path2);
-    if (paths.length === 0)
-      print(job.data);
+    const result = { ...blankResult(), job_id: id };
+    const note = ({ inputs, status, data, credits, warnings }) => Object.assign(result, { inputs: inputs.map(({ name }) => name), status, data, credits, warnings });
+    try {
+      const job = await context.client.wait(id, { signal, ...maxWait, onUpdate: note });
+      note(job);
+      if (!hasEnded(job))
+        throw new NotReadyError(flags.maxWait);
+      if (out.pipe && await pipeJob(context.client, job, io, signal, (text) => say(io, text)))
+        return;
+      if (job.output_count > 0 && !out.pipe)
+        await checkFolder2(folder);
+      const place = {
+        folder,
+        name: void 0,
+        isTaken: () => false,
+        tool: job.tool,
+        overwrite: flags.overwrite === true,
+        each: flags.each === true,
+        ...out
+      };
+      result.outputs = await saveJob(context.client, job, place, signal);
+      if (flags.json)
+        return print([result]);
+      for (const path2 of result.outputs)
+        printPath(io, path2);
+      if (result.outputs.length === 0)
+        print(job.data);
+    } catch (error) {
+      if (!flags.json || signal.aborted)
+        throw error;
+      result.error = describe(error);
+      sayError(io, "", result.error);
+      print([result]);
+      done(error instanceof UsageError ? EXIT_USAGE : exitOf(error));
+    }
   });
-  jobs.command("cancel").description("Stop a job.").argument("<id>").action(async (id) => {
+  jobs.command("cancel").description("Stop a job.").argument("<id>").option("--json", "print the job as JSON").action(async (id, flags) => {
     const job = await contextFor().client.jobs.cancel(id, { signal });
+    if (flags.json)
+      return print(job);
     io.stdout(`${job.status}
 `);
   });
-  jobs.command("delete").description("Delete a job with its files now, not after 24 hours.").argument("<id>").action(async (id) => {
+  jobs.command("delete").description("Delete a job with its files now, not after 24 hours.").argument("<id>").option("--json", "print as JSON").action(async (id, flags) => {
     await contextFor().client.jobs.delete(id, { signal });
+    if (flags.json)
+      return print({ id, deleted: true });
     io.stdout("deleted\n");
   });
-  program2.command("account").description("Show credits and limits as JSON.").action(async () => print(await contextFor().client.account.get({ signal })));
+  program2.command("listen").description("Receive webhooks on this computer: each job that ends goes to your program as a signed event.").requiredOption("--to <address>", "where your program listens, such as localhost:3000/novitora").option("--events <types>", "only these, such as job.failed,batch.finished; repeat it for more", collect).option("--since <time>", "also what ended before now, such as 30m, 1h or 2d").action(async (flags) => {
+    await listen(flags, contextFor(), run2.lookEvery);
+  });
+  program2.command("trigger").description("Send your program a sample event, without a job and without a key.").argument("[type]", "such as job.succeeded, job.failed or batch.finished").option("--to <address>", "where your program listens; that of the last `novitora listen` when left out").option("--code <code>", "why the job failed, such as password_required").option("--late", "an event that comes a day late: its files are deleted").option("--twice", "the same event two times").option("--wrong-signature", "an event that your program has to refuse").action(async (type2, flags) => done(await trigger(type2, flags, { io, env: env3, signal })));
+  program2.command("account").description("Show credits and limits as JSON.").option("--json", "print as JSON, which it does in any case").action(async () => print(await contextFor().client.account.get({ signal })));
+  program2.command("doctor").description("Look at the version, the key, the network and the folder, and say what to do. Shows no key.").option("--json", "print as JSON").action(async (flags) => {
+    const report3 = await examine({ env: env3, cwd, signal, ...run2.client ? { client: run2.client } : {} });
+    if (flags.json)
+      print(report3);
+    else
+      io.stdout(linesOf(report3));
+    const failed = report3.checks.filter(({ status }) => status === "fail").map(({ name }) => name);
+    if (failed.length > 0)
+      done(failed.some((one) => one === "key" || one === "credits") ? EXIT_REFUSED : EXIT_FAILED);
+  });
+  program2.command("completion").description("Print the script that lets the Tab key complete commands, tools, options and formats.").addArgument(new Argument("<shell>").choices(Object.keys(SCRIPTS))).action((shell) => {
+    io.stdout(SCRIPTS[shell]);
+  });
   return program2;
+};
+var wantsJson = (argv) => {
+  const end = argv.indexOf("--");
+  return (end < 0 ? argv : argv.slice(0, end)).includes("--json");
+};
+var LISTS = ["run", "convert", "jobs wait"];
+var offer = async (argv, program2, options, io) => {
+  const env3 = options.env ?? process.env;
+  const address = env3.NOVITORA_BASE_URL ? { baseURL: env3.NOVITORA_BASE_URL } : {};
+  const client = new Novitora({ apiKey: null, ...address, userAgent: `novitora-cli/${VERSION2}`, ...options.client });
+  io.stdout(await complete(program2, argv, client, env3, options.signal ?? new AbortController().signal));
 };
 var run = async (argv, options = {}) => {
   const io = { ...processIo, ...options.io };
+  const pipe = new PipedFile(io);
+  const heard = { command: [] };
   let code2 = EXIT_OK;
+  const program2 = buildProgram(options, io, pipe, heard, (one) => {
+    code2 = one;
+  });
+  const tellJson = (error) => {
+    if (!wantsJson(argv))
+      return;
+    const answer = LISTS.includes(heard.command.join(" ")) ? [{ ...blankResult(), error }] : { error };
+    io.stdout(`${JSON.stringify(answer, null, 2)}
+`);
+  };
   try {
-    await buildProgram(options, io, (one) => {
-      code2 = one;
-    }).parseAsync(argv, { from: "user" });
+    if (argv[0] === "__complete")
+      await offer(argv.slice(1), program2, options, io).catch(() => {
+      });
+    else
+      await program2.parseAsync(argv, { from: "user" });
     return code2;
   } catch (error) {
     if (options.signal?.aborted) {
       say(io, "stopped.");
+      tellJson({ message: "Stopped.", code: "stopped", param: null, request_id: null });
       return EXIT_STOPPED;
     }
-    if (error instanceof CommanderError)
-      return error.exitCode === 0 ? EXIT_OK : EXIT_USAGE;
+    if (error instanceof CommanderError) {
+      if (error.exitCode === 0)
+        return EXIT_OK;
+      const message = oneLine(error.message.replace(/^error: /, ""));
+      tellJson({ message, code: "wrong_command", param: null, request_id: null });
+      return EXIT_USAGE;
+    }
+    const told = describe(error);
+    tellJson(told);
     if (error instanceof UsageError) {
       say(io, error.message);
       return EXIT_USAGE;
     }
-    sayError(io, "", describe(error));
+    sayError(io, "", told);
     return exitOf(error);
+  } finally {
+    await pipe.remove();
   }
 };
 
@@ -8466,23 +10119,23 @@ var filled = (name) => {
   if (!value) throw new InputError(`${name} is empty. Is a variable not set?`);
   return value;
 };
-var linesOf = (text) => text.split("\n").map((line) => line.trim()).filter((line) => line !== "");
+var linesOf2 = (text) => text.split("\n").map((line) => line.trim()).filter((line) => line !== "");
 var flag = (name) => {
   const value = input(name).toLowerCase();
   if (!["", "true", "false"].includes(value)) throw new InputError(`${name} has to be true or false.`);
   return value === "true" ? [`--${name}`] : [];
 };
-var optionsOf = (text) => {
+var optionsOf2 = (text) => {
   if (text.startsWith("{")) return text;
-  const pairs = linesOf(text).map((line, at) => {
+  const pairs2 = linesOf2(text).map((line, at2) => {
     const [, name, value] = /^(\w+)\s*=\s*(.*)$/.exec(line) ?? [];
     if (name === void 0)
       throw new InputError(
-        `Line ${at + 1} of options is not name=value. Write the options as JSON when a text has several lines.`
+        `Line ${at2 + 1} of options is not name=value. Write the options as JSON when a text has several lines.`
       );
     return [name, value];
   });
-  return JSON.stringify(Object.fromEntries(pairs));
+  return JSON.stringify(Object.fromEntries(pairs2));
 };
 var tellRunner = (command, text) => {
   const line = text.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
@@ -8497,7 +10150,7 @@ ${value}
 ${end}
 `);
 };
-var fromWorkspace = (path2) => isAbsolute2(path2) ? relative2(workspace, path2).split(sep4).join("/") : path2;
+var fromWorkspace = (path2) => isAbsolute2(path2) ? relative2(workspace, path2).split(sep5).join("/") : path2;
 var some = (all, most) => all.length > most ? [...all.slice(0, most), `and ${all.length - most} more`] : all;
 var html = (text) => text.replace(/[&<>"'\r\n]/g, (one) => `&#${one.charCodeAt(0)};`);
 var summaryOf = (tool2, report3) => {
@@ -8517,7 +10170,7 @@ ${table}
 };
 var work = async (tool2, signal) => {
   const apiKey = input("api-key");
-  for (const line of linesOf(apiKey)) tellRunner("add-mask", line);
+  for (const line of linesOf2(apiKey)) tellRunner("add-mask", line);
   if (!apiKey)
     throw new InputError(
       `api-key is empty. Give it a secret, such as \${{ secrets.NOVITORA_API_KEY }}. A run for a pull request from a fork or from Dependabot gets no secrets.`
@@ -8533,12 +10186,13 @@ var work = async (tool2, signal) => {
     ...flag("again")
   ];
   for (const name of ["to", "from"]) if (input(name)) args.push(`--${name}=${input(name)}`);
-  for (const line of linesOf(input("file-fields"))) args.push(`--file=${line}`);
-  args.push("--", tool2, ...linesOf(input("files")));
-  const options = optionsOf(input("options"));
+  for (const line of linesOf2(input("file-fields"))) args.push(`--file=${line}`);
+  args.push("--", tool2, ...linesOf2(input("files")));
+  const options = optionsOf2(input("options"));
   const version = (env2.GITHUB_ACTION_REF ?? "").replace(/[^\w.-]/g, "-");
   let out = "";
   let last2 = "";
+  let endsWithWords = false;
   const code2 = await run(args, {
     cwd: workspace,
     // Nothing else of the environment: a step before this one can have set an address there, which would get the key.
@@ -8551,15 +10205,18 @@ var work = async (tool2, signal) => {
     io: {
       stdout: (text) => {
         out += text;
+        endsWithWords = false;
       },
       stderr: (text) => {
         last2 = text.replace(/^novitora: /, "").replace("NOVITORA_BASE_URL", "base-url").trimEnd();
         log2(last2);
+        endsWithWords = true;
       },
       stdin: async () => options
     }
   });
-  const report3 = out ? JSON.parse(out) : [];
+  const isJob = ({ inputs, job_id, error }) => inputs.length > 0 || job_id !== null || error === null || !(endsWithWords || ["wrong_command", "stopped"].includes(error.code ?? ""));
+  const report3 = (out ? JSON.parse(out) : []).filter(isJob);
   for (const one of report3) {
     one.inputs = one.inputs.map(fromWorkspace);
     one.outputs = one.outputs.map(fromWorkspace);
@@ -8576,11 +10233,11 @@ var { code, report: report2, last } = await work(tool, stop.signal).catch((error
 setOutput("paths", report2.flatMap(({ outputs }) => outputs).join("\n"));
 setOutput("json", JSON.stringify(report2));
 if (report2.length > 0 && env2.GITHUB_STEP_SUMMARY) appendFileSync(env2.GITHUB_STEP_SUMMARY, summaryOf(tool, report2));
-var nameOf = ({ inputs }) => some(inputs, 2).join(", ") || tool;
-for (const one of report2) for (const path2 of one.outputs) log2(`${nameOf(one)} -> ${path2}`);
+var nameOf2 = ({ inputs }) => some(inputs, 2).join(", ") || tool;
+for (const one of report2) for (const path2 of one.outputs) log2(`${nameOf2(one)} -> ${path2}`);
 if (code !== 0) {
   const failed = report2.find(({ error }) => error !== null);
-  const about = failed ? `${nameOf(failed)}: ${failed.error?.message}` : last;
+  const about = failed ? `${nameOf2(failed)}: ${failed.error?.message}` : last;
   tellRunner("error title=Novitora", failed && report2.length > 1 ? `${about} ${last}` : about);
 }
 process.exitCode = code;

@@ -121,6 +121,7 @@ const work = async (tool: string, signal: AbortSignal): Promise<{ code: number; 
   const version = (env.GITHUB_ACTION_REF ?? "").replace(/[^\w.-]/g, "-");
   let out = "";
   let last = "";
+  let endsWithWords = false;
   const code = await run(args, {
     cwd: workspace,
     // Nothing else of the environment: a step before this one can have set an address there, which would get the key.
@@ -133,6 +134,7 @@ const work = async (tool: string, signal: AbortSignal): Promise<{ code: number; 
     io: {
       stdout: (text) => {
         out += text;
+        endsWithWords = false;
       },
       stderr: (text) => {
         last = text
@@ -140,11 +142,20 @@ const work = async (tool: string, signal: AbortSignal): Promise<{ code: number; 
           .replace("NOVITORA_BASE_URL", "base-url")
           .trimEnd();
         log(last);
+        endsWithWords = true;
       },
       stdin: async () => options,
     },
   });
-  const report = (out ? JSON.parse(out) : []) as Result[];
+  // When the whole line has failed, the command answers with one entry that is no job. The outputs list jobs only. A job
+  // without files, such as that of a web page, looks the same when it fails before it has an id. But why a job failed is
+  // said before the report, and why the line failed behind it.
+  const isJob = ({ inputs, job_id, error }: Result): boolean =>
+    inputs.length > 0 ||
+    job_id !== null ||
+    error === null ||
+    !(endsWithWords || ["wrong_command", "stopped"].includes(error.code ?? ""));
+  const report = ((out ? JSON.parse(out) : []) as Result[]).filter(isJob);
   for (const one of report) {
     one.inputs = one.inputs.map(fromWorkspace);
     one.outputs = one.outputs.map(fromWorkspace);
