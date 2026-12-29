@@ -1,0 +1,16 @@
+{
+  "package": "novitora/novitora-convert-action",
+  "version": "1.1.2",
+  "commit": "5a0b68ffc237007764f80ae0fd8d98833579ed8d",
+  "files": {},
+  "pull_requests": {
+    "8": "the test on a Mac runs on one that does not freeze",
+    "9": "shorter README, no change to the code"
+  },
+  "new_packages": [],
+  "changed_workflows": [
+    ".github/workflows/test.yml"
+  ],
+  "signed_at": "2026-12-29T20:03:19Z",
+  "key": "novitora-2026-1"
+}
