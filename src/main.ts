@@ -57,7 +57,7 @@ const tellRunner = (command: string, text: string): void => {
 
 // The library says with this that its version, or a tool, is going to end: once, whatever the number of files. In the log
 // nobody reads it, so it becomes a warning on the page of the run.
-console.warn = (text: string): void => tellRunner("warning title=Novitora", text);
+console.warn = (text: string): void => tellRunner("warning title=Novitora", withoutControls(text));
 
 /** A line for people. No name of a file in it is a command: those begin a line with `::`, or have `##[` anywhere. */
 const log = (text: string): void => console.log(`novitora: ${text}`.replace(/\p{Cc}/gu, " ").replaceAll("##[", "## ["));
@@ -75,7 +75,11 @@ const fromWorkspace = (path: string): string =>
 const some = (all: string[], most: number): string[] =>
   all.length > most ? [...all.slice(0, most), `and ${all.length - most} more`] : all;
 
-const html = (text: string): string => text.replace(/[&<>"'\r\n]/g, (one) => `&#${one.charCodeAt(0)};`);
+/** Without what a terminal would obey, such as a colour. The ends of lines stay: whoever takes this writes them safely. */
+const withoutControls = (text: string): string => text.replace(/(?![\r\n])\p{Cc}/gu, " ");
+
+const html = (text: string): string =>
+  withoutControls(text).replace(/[&<>"'\r\n]/g, (one) => `&#${one.charCodeAt(0)};`);
 
 /** A table for the page of the run, first the files that did not work out. */
 const summaryOf = (tool: string, report: Result[]): string => {
@@ -182,6 +186,6 @@ for (const one of report) for (const path of one.outputs) log(`${nameOf(one)} ->
 if (code !== 0) {
   const failed = report.find(({ error }) => error !== null);
   const about = failed ? `${nameOf(failed)}: ${failed.error?.message}` : last;
-  tellRunner("error title=Novitora", failed && report.length > 1 ? `${about} ${last}` : about);
+  tellRunner("error title=Novitora", withoutControls(failed && report.length > 1 ? `${about} ${last}` : about));
 }
 process.exitCode = code;

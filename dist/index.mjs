@@ -639,7 +639,7 @@ var require_scan = __commonJS({
 var require_parse = __commonJS({
   "node_modules/novitora/node_modules/picomatch/lib/parse.js"(exports, module) {
     "use strict";
-    var constants2 = require_constants();
+    var constants3 = require_constants();
     var utils = require_utils();
     var {
       MAX_LENGTH,
@@ -647,7 +647,7 @@ var require_parse = __commonJS({
       REGEX_NON_SPECIAL_CHARS,
       REGEX_SPECIAL_CHARS_BACKREF,
       REPLACEMENTS
-    } = constants2;
+    } = constants3;
     var expandRange = (args, options) => {
       if (typeof options.expandRange === "function") {
         return options.expandRange(...args, options);
@@ -856,7 +856,7 @@ var require_parse = __commonJS({
       if (options.maxExtglobRecursion === false) {
         return { risky: false };
       }
-      const max = typeof options.maxExtglobRecursion === "number" ? options.maxExtglobRecursion : constants2.DEFAULT_MAX_EXTGLOB_RECURSION;
+      const max = typeof options.maxExtglobRecursion === "number" ? options.maxExtglobRecursion : constants3.DEFAULT_MAX_EXTGLOB_RECURSION;
       const branches = splitTopLevel(body).map((branch) => branch.trim());
       if (branches.length > 1) {
         if (branches.some((branch) => branch === "") || branches.some((branch) => /^[*?]+$/.test(branch)) || hasRepeatedCharPrefixOverlap(branches)) {
@@ -902,8 +902,8 @@ var require_parse = __commonJS({
       const bos = { type: "bos", value: "", output: opts.prepend || "" };
       const tokens = [bos];
       const capture = opts.capture ? "" : "?:";
-      const PLATFORM_CHARS = constants2.globChars(opts.windows);
-      const EXTGLOB_CHARS = constants2.extglobChars(PLATFORM_CHARS);
+      const PLATFORM_CHARS = constants3.globChars(opts.windows);
+      const EXTGLOB_CHARS = constants3.extglobChars(PLATFORM_CHARS);
       const {
         DOT_LITERAL,
         PLUS_LITERAL,
@@ -1032,16 +1032,16 @@ var require_parse = __commonJS({
         const analysis = analyzeRepeatedExtglob(body, opts);
         if ((token.type === "plus" || token.type === "star") && analysis.risky) {
           const safeOutput = analysis.safeOutput ? (token.output ? "" : ONE_CHAR) + (opts.capture ? `(${analysis.safeOutput})` : analysis.safeOutput) : void 0;
-          const open3 = tokens[token.tokensIndex];
-          open3.type = "text";
-          open3.value = literal;
-          open3.output = safeOutput || utils.escapeRegex(literal);
+          const open4 = tokens[token.tokensIndex];
+          open4.type = "text";
+          open4.value = literal;
+          open4.output = safeOutput || utils.escapeRegex(literal);
           for (let i = token.tokensIndex + 1; i < tokens.length; i++) {
             tokens[i].value = "";
             tokens[i].output = "";
             delete tokens[i].suffix;
           }
-          state.output = token.output + open3.output;
+          state.output = token.output + open4.output;
           state.backtrack = true;
           push({ type: "paren", extglob: true, value, output: "" });
           decrement("parens");
@@ -1261,15 +1261,15 @@ var require_parse = __commonJS({
         }
         if (value === "{" && opts.nobrace !== true) {
           increment("braces");
-          const open3 = {
+          const open4 = {
             type: "brace",
             value,
             output: "(",
             outputIndex: state.output.length,
             tokensIndex: state.tokens.length
           };
-          braces.push(open3);
-          push(open3);
+          braces.push(open4);
+          push(open4);
           continue;
         }
         if (value === "}") {
@@ -1599,7 +1599,7 @@ var require_parse = __commonJS({
         NO_DOTS_SLASH,
         STAR,
         START_ANCHOR
-      } = constants2.globChars(opts.windows);
+      } = constants3.globChars(opts.windows);
       const nodot = opts.dot ? NO_DOTS : NO_DOT;
       const slashDot = opts.dot ? NO_DOTS_SLASH : NO_DOT;
       const capture = opts.capture ? "" : "?:";
@@ -1657,7 +1657,7 @@ var require_picomatch = __commonJS({
     var scan = require_scan();
     var parse = require_parse();
     var utils = require_utils();
-    var constants2 = require_constants();
+    var constants3 = require_constants();
     var isObject = (val) => val && typeof val === "object" && !Array.isArray(val);
     var picomatch2 = (glob2, options, returnState = false) => {
       if (Array.isArray(glob2)) {
@@ -1785,7 +1785,7 @@ var require_picomatch = __commonJS({
         return /$^/;
       }
     };
-    picomatch2.constants = constants2;
+    picomatch2.constants = constants3;
     module.exports = picomatch2;
   }
 });
@@ -1815,16 +1815,16 @@ import { isAbsolute as isAbsolute2, relative as relative2, sep as sep5 } from "n
 // node_modules/novitora/dist/program.js
 import { dirname as dirname8 } from "node:path";
 
-// node_modules/novitora/node_modules/@novitora/sdk/dist/esm/node.js
+// node_modules/@novitora/sdk/dist/esm/node.js
 import { randomBytes } from "node:crypto";
 import { createWriteStream, openAsBlob } from "node:fs";
-import { mkdir, rename, rm, stat } from "node:fs/promises";
+import { access, constants, mkdir, open, rename, rm, stat } from "node:fs/promises";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { Readable as Readable2 } from "node:stream";
-import { pipeline } from "node:stream/promises";
+import { pipeline as pipeline2 } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 
-// node_modules/novitora/node_modules/@novitora/sdk/dist/esm/errors.js
+// node_modules/@novitora/sdk/dist/esm/errors.js
 var KINDS = /* @__PURE__ */ Symbol.for("novitora.kinds");
 var NovitoraError = class extends Error {
   /** @internal */
@@ -1839,6 +1839,8 @@ var NovitoraError = class extends Error {
    * stood for a job: make the same call again with this `idempotencyKey`, and it is done and paid once.
    */
   idempotencyKey;
+  /** For programs: the API's word for what went wrong, or the system's when it is about a file, such as `ENOENT`. */
+  code;
   constructor(message, options) {
     super(message, options);
     const kinds = [];
@@ -1856,6 +1858,12 @@ Object.defineProperty(NovitoraError, Symbol.hasInstance, {
     return Array.isArray(kinds) && kinds.includes(this.kind);
   }
 });
+var quoted = (text) => {
+  if (/^\s*[[{]/.test(text))
+    return "JSON that cannot be used";
+  const words = text.slice(0, 5e3).replace(/<(script|style)\b[\s\S]*?(<\/\1>|$)|<[^>]*(>|$)/gi, " ").split(/\s+/).map((word) => /[/=]|[\w-]{25}/.test(word) ? "…" : word);
+  return words.join(" ").trim().slice(0, 200) || (text ? "a page without words" : "nothing");
+};
 var APIError = class _APIError extends NovitoraError {
   /** @internal */
   static kind = "APIError";
@@ -1879,10 +1887,13 @@ var APIError = class _APIError extends NovitoraError {
   body;
   constructor(status, body, headers) {
     const detail = detailOf(body);
-    super(detail?.message ?? `The API answered ${status}${typeof body === "string" && body ? `: ${body.slice(0, 200)}` : ""}`);
+    super(detail?.message ?? `The API answered ${status}${typeof body === "string" && body ? `: ${quoted(body)}` : ""}`);
     this.status = status;
     this.body = body;
     this.headers = headers;
+    Object.defineProperty(this, "headers", { enumerable: false });
+    if (!detail)
+      Object.defineProperty(this, "body", { enumerable: false });
     this.code = detail?.code;
     this.param = detail?.param ?? void 0;
     this.retryable = detail?.retryable ?? (didNothing(status) || isBroken(status));
@@ -2007,16 +2018,35 @@ var retryAfterSeconds = (headers) => {
   return Number.isNaN(date) ? void 0 : Math.max(0, (date - now2) / 1e3);
 };
 
-// node_modules/novitora/node_modules/@novitora/sdk/dist/esm/node-fetch.js
+// node_modules/@novitora/sdk/dist/esm/node-fetch.js
 import { Buffer as Buffer2 } from "node:buffer";
 import * as http from "node:http";
 import * as https from "node:https";
-import { Readable } from "node:stream";
+import { pipeline, Readable } from "node:stream";
 import * as tls from "node:tls";
+import * as zlib from "node:zlib";
 var usual = { keepAlive: true, proxyEnv: process.env };
 var plainAgent;
 var secureAgent;
 var withSystem = false;
+var QUIET_MS = 2e4;
+var used = /* @__PURE__ */ new WeakMap();
+var watched = (agent2) => {
+  const keep = agent2.keepSocketAlive;
+  agent2.keepSocketAlive = (socket) => {
+    used.set(socket, Date.now());
+    return keep.call(agent2, socket);
+  };
+  return agent2;
+};
+var closeQuiet = (agent2, ms) => {
+  for (const sockets of Object.values(agent2.freeSockets ?? {}))
+    for (const socket of [...sockets ?? []]) {
+      const last2 = used.get(socket);
+      if (last2 !== void 0 && Math.abs(Date.now() - last2) >= ms)
+        socket.destroy();
+    }
+};
 var UNKNOWN_SIGNER = /* @__PURE__ */ new Set([
   "UNABLE_TO_GET_ISSUER_CERT",
   "UNABLE_TO_GET_ISSUER_CERT_LOCALLY",
@@ -2028,22 +2058,42 @@ var useSystemCertificates = () => {
   if (!withSystem && typeof tls.getCACertificates === "function") {
     withSystem = true;
     const ca = [...tls.getCACertificates("default"), ...tls.getCACertificates("system")];
-    secureAgent = new https.Agent({ ...usual, ca });
+    secureAgent = watched(new https.Agent({ ...usual, ca }));
   }
   return withSystem;
+};
+var UNPACK = /* @__PURE__ */ new Map([
+  ["gzip", zlib.createGunzip],
+  ["deflate", zlib.createInflate],
+  ["br", zlib.createBrotliDecompress],
+  ["zstd", zlib.createZstdDecompress]
+]);
+var unpacked = (message) => {
+  const codings = (message.headers["content-encoding"] ?? "").toLowerCase().split(/[\s,]+/);
+  let bytes = message;
+  for (const coding of codings.filter((one) => one && one !== "identity").reverse()) {
+    const unpack = UNPACK.get(coding);
+    if (!unpack)
+      throw new Error(`the answer came packed as ${JSON.stringify(coding)}, which cannot be unpacked`);
+    bytes = pipeline(bytes, unpack(), () => {
+    });
+  }
+  return bytes;
 };
 var once = (url, { method, headers, body, signal }) => new Promise((resolve6, reject) => {
   const secure = url.startsWith("https:");
   if (secure)
-    secureAgent ??= new https.Agent(usual);
+    secureAgent ??= watched(new https.Agent(usual));
   else
-    plainAgent ??= new http.Agent(usual);
+    plainAgent ??= watched(new http.Agent(usual));
+  const agent2 = secure ? secureAgent : plainAgent;
+  closeQuiet(agent2, QUIET_MS);
   const size = body === void 0 ? void 0 : typeof body === "string" ? Buffer2.byteLength(body) : body.size;
   const sent = { ...headers, ...size === void 0 ? {} : { "content-length": String(size) } };
   const request = (secure ? https : http).request(url, {
     method,
     headers: sent,
-    agent: secure ? secureAgent : plainAgent,
+    agent: agent2,
     ...signal ? { signal } : {}
   });
   let answered = false;
@@ -2058,7 +2108,7 @@ var once = (url, { method, headers, body, signal }) => new Promise((resolve6, re
       const empty2 = method === "HEAD" || status === 204 || status === 205 || status === 304;
       if (empty2)
         message.resume();
-      const stream = empty2 ? null : Readable.toWeb(message);
+      const stream = empty2 ? null : Readable.toWeb(unpacked(message));
       resolve6(new Response(stream, { status, statusText: message.statusMessage ?? "", headers: received }));
     } catch (error) {
       message.destroy();
@@ -2066,8 +2116,10 @@ var once = (url, { method, headers, body, signal }) => new Promise((resolve6, re
     }
   });
   request.on("error", (error) => {
-    if (!answered)
-      reject(error);
+    if (answered)
+      return;
+    closeQuiet(agent2, 0);
+    reject(error);
   });
   if (body === void 0 || typeof body === "string")
     request.end(body);
@@ -2092,7 +2144,7 @@ var nodeFetch = async (url, init) => {
   }
 };
 
-// node_modules/novitora/node_modules/@novitora/sdk/dist/esm/options.js
+// node_modules/@novitora/sdk/dist/esm/options.js
 var checkNames = (options, known) => {
   const unknown = Object.entries(options).filter(([name, value]) => value !== void 0 && !Object.hasOwn(known, name));
   if (unknown.length > 0) {
@@ -2100,7 +2152,7 @@ var checkNames = (options, known) => {
   }
 };
 
-// node_modules/novitora/node_modules/@novitora/sdk/dist/esm/runtime.js
+// node_modules/@novitora/sdk/dist/esm/runtime.js
 var runtime = {
   fetch: typeof fetch === "function" ? (url, init) => fetch(url, init) : void 0
 };
@@ -2128,10 +2180,10 @@ var env = (name) => {
   }
 };
 
-// node_modules/novitora/node_modules/@novitora/sdk/dist/esm/version.js
-var VERSION = "1.7.0";
+// node_modules/@novitora/sdk/dist/esm/version.js
+var VERSION = "1.7.5";
 
-// node_modules/novitora/node_modules/@novitora/sdk/dist/esm/transport.js
+// node_modules/@novitora/sdk/dist/esm/transport.js
 var DEFAULT_BASE_URL = "https://api.novitora.com";
 var CHANGELOG = "https://novitora.com/docs/api/changelog";
 var DEFAULT_TIMEOUT_MS = 6e4;
@@ -2160,6 +2212,8 @@ var REQUEST_OPTIONS = {
   headers: true
 };
 var checkRequestOptions = (options) => checkNames(options, REQUEST_OPTIONS);
+var HEADER_NAME = /^[!#$%&'*+.^_`|~0-9a-z-]+$/;
+var HEADER_VALUE = /^[\t\x20-\x7e\x80-\xff]*$/;
 var WHOLE_ADDRESS = /^https?:\/\//i;
 var ADDRESS = /^https?:\/\/(\[[^\]/]+\]|[^/?#@:\s]+)(:\d+)?(\/[^?#\s]*)?$/i;
 var segment = (value) => {
@@ -2181,10 +2235,11 @@ var sleep = (ms, signal) => new Promise((resolve6, reject) => {
   }, ms);
   signal?.addEventListener("abort", stop2, { once: true });
 });
-var pauseBefore = (tried, headers) => {
+var pauseBefore = (tried, headers, patient = false) => {
   const asked = headers ? retryAfterSeconds(headers) : void 0;
   if (asked !== void 0) {
-    return asked > LONGEST_PAUSE_SECONDS ? void 0 : asked * 1e3 + Math.random() * Math.max(250, asked * 100);
+    const least = Math.max(1, asked);
+    return asked > LONGEST_PAUSE_SECONDS && !patient ? void 0 : least * 1e3 + Math.random() * Math.max(250, least * 100);
   }
   const usual2 = PAUSES_SECONDS[Math.min(tried, PAUSES_SECONDS.length) - 1];
   return usual2 * 1e3 * (0.75 + Math.random() * 0.5);
@@ -2216,7 +2271,7 @@ var Transport = class {
   constructor(options = {}) {
     checkNames(options, CLIENT_OPTIONS);
     const given = options.apiKey === void 0 ? env("NOVITORA_API_KEY") : options.apiKey;
-    this.#apiKey = typeof given === "string" ? given.trim() : given;
+    this.#apiKey = typeof given === "function" ? given : textOf(given);
     const address = options.baseURL ?? env("NOVITORA_BASE_URL");
     this.baseURL = (address ?? DEFAULT_BASE_URL).replace(/\/+$/, "").replace(/\/v1$/, "").replace(/^http:(?=\/\/([^/]+\.)?novitora\.com([:/]|$))/i, "https:");
     if (!ADDRESS.test(this.baseURL) || URL.canParse?.(this.baseURL) === false) {
@@ -2247,7 +2302,7 @@ var Transport = class {
   }
   async key() {
     const given = this.#apiKey;
-    const key = typeof given === "function" ? (await given())?.trim() : given;
+    const key = typeof given === "function" ? textOf(await given()) : given;
     if (!key) {
       throw new NovitoraError("There is no API key: pass `apiKey` or set NOVITORA_API_KEY. Make one at https://novitora.com/account/api-keys.");
     }
@@ -2281,7 +2336,7 @@ var Transport = class {
   async tries(call, options, read2, key) {
     checkRequestOptions(options);
     const { url, own } = this.address(call);
-    const body = call.body ?? (call.json === void 0 ? void 0 : JSON.stringify(call.json));
+    const body = call.body ?? (call.json === void 0 ? void 0 : jsonOf(call.json));
     const headers = lower(own ? [this.#headers, options.headers, call.headers] : [call.headers]);
     if (call.json !== void 0)
       headers["content-type"] = "application/json";
@@ -2289,12 +2344,18 @@ var Transport = class {
       headers["idempotency-key"] = key;
     if (!inWebPage())
       headers["user-agent"] = this.userAgent;
-    new Headers(headers);
+    for (const [name, value] of Object.entries(headers)) {
+      if (value === void 0)
+        throw new NovitoraError(`The header ${JSON.stringify(name)} has no value.`);
+      if (!HEADER_NAME.test(name) || !HEADER_VALUE.test(value))
+        throw new NovitoraError(`The header ${JSON.stringify(name)} has a character that no header can hold.`);
+    }
     const usual2 = checkTimeout(options.timeout ?? this.timeout);
     const limit = Math.min(usual2 + (call.hold ?? 0) * 1e3 + (call.body?.size ?? 0) / SLOWEST_BYTES_PER_MS, LONGEST_TIMER_MS);
     const tries = this.repeats(options) ? TRIES : 1;
     const always = call.takesKey || (call.repeat ?? "always") === "always";
     const began = performance.now();
+    let mayBeDone = false;
     for (let tried = 1; ; tried++) {
       if (options.signal?.aborted)
         throw new AbortError();
@@ -2318,14 +2379,18 @@ var Transport = class {
         if (response.ok)
           return await read2(response, opened, tried);
         const answer = await readAnswer(response).catch(() => void 0);
-        if (response.status === 404 && call.method === "DELETE" && tried > 1)
+        if (response.status === 404 && call.method === "DELETE" && mayBeDone)
           return void 0;
+        mayBeDone ||= isBroken(response.status);
         const isRefused2 = didNothing(response.status);
-        const wait = retryAfterSeconds(response.headers);
-        if (isRefused2 && call.patient && tries > 1 && wait !== void 0)
-          tried = performance.now() - began + wait * 1e3 < PATIENCE_MS ? tried - 1 : tries;
         const again2 = isRefused2 || isBroken(response.status) && always;
-        if (tried < tries && again2)
+        if (isRefused2 && call.patient && tries > 1 && retryAfterSeconds(response.headers) !== void 0) {
+          const next = pauseBefore(tried, response.headers, true);
+          if (performance.now() - began + next < PATIENCE_MS) {
+            pause = next;
+            tried--;
+          }
+        } else if (tried < tries && again2)
           pause = pauseBefore(tried, response.headers);
         if (pause === void 0)
           throw APIError.from(response.status, answer, response.headers);
@@ -2336,8 +2401,10 @@ var Transport = class {
           throw cause;
         const late = clock.signal.aborted;
         if (!always || tried >= tries) {
-          throw late ? new APITimeoutError() : new APIConnectionError(reasonOf(cause), { cause });
+          const { host } = new URL(url);
+          throw late ? new APITimeoutError(`${host} did not answer within ${Math.round(limit) / 1e3} seconds.`) : new APIConnectionError(`The connection to ${host} failed${reasonOf(cause)}`, { cause });
         }
+        mayBeDone = true;
         pause = pauseBefore(tried);
       } finally {
         clearTimeout(timer);
@@ -2351,7 +2418,7 @@ var Transport = class {
       if (WHOLE_ADDRESS.test(call.path))
         await response.text();
       else
-        return await readObject(response);
+        return await readObject(response, call.mayBeEmpty ?? call.method === "DELETE");
       return void 0;
     });
   }
@@ -2379,9 +2446,9 @@ var readAnswer = async (response) => {
     return text || void 0;
   }
 };
-var readObject = async (response) => {
+var readObject = async (response, mayBeEmpty = false) => {
   const text = await response.text();
-  if (response.status === 204)
+  if (response.status === 204 && mayBeEmpty)
     return void 0;
   let answer;
   try {
@@ -2390,11 +2457,46 @@ var readObject = async (response) => {
   }
   if (typeof answer === "object" && answer !== null && !Array.isArray(answer))
     return answer;
-  throw new Error(`this came instead of the API's answer: ${text.slice(0, 200) || "nothing"}`);
+  throw new Error(`this came instead of the API's answer: ${quoted(text)}`);
 };
+var ADVICE = [
+  [/^(ENOTFOUND|EAI_AGAIN)$/, "Check the name, and whether this machine can look names up"],
+  [
+    /^(ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|EHOSTDOWN|ETIMEDOUT)$/,
+    "Check whether this machine may go there, and HTTPS_PROXY if your network has a proxy"
+  ],
+  [
+    /CERT|^UNABLE_TO_/,
+    "Your network may open the encryption: add its certificate to the system, or name its file in NODE_EXTRA_CA_CERTS"
+  ]
+];
 var reasonOf = (cause) => {
-  const inner = cause instanceof Error && cause.cause instanceof Error ? cause.cause : cause;
-  return inner instanceof Error && inner.message ? `The connection failed: ${inner.message}` : "The connection failed.";
+  let inner = cause instanceof Error && cause.cause instanceof Error ? cause.cause : cause;
+  if (inner instanceof AggregateError && !inner.message)
+    inner = inner.errors[0];
+  if (!(inner instanceof Error))
+    return ".";
+  const { code: code2 } = inner;
+  const reason = inner.message.trim() || (isText(code2) ? code2 : "");
+  const advice = isText(code2) ? ADVICE.find(([codes]) => codes.test(code2))?.[1] : void 0;
+  return `${reason && `: ${reason}`}${advice ? `. ${advice}.` : reason ? "" : "."}`;
+};
+var isText = (value) => typeof value === "string";
+var textOf = (key) => {
+  if (isText(key))
+    return key.trim();
+  if (key === null || key === void 0)
+    return key;
+  throw new NovitoraError("`apiKey` is a text, or a function that gives one.");
+};
+var jsonOf = (value) => {
+  try {
+    return JSON.stringify(value);
+  } catch (cause) {
+    throw new NovitoraError("A field has something in it that cannot be sent as JSON, such as itself or a BigInt.", {
+      cause
+    });
+  }
 };
 var repeatKeyOf = ({ idempotencyKey: key }) => {
   if (key === void 0)
@@ -2409,7 +2511,7 @@ var uploadKey = async (key, field, place) => {
   return `sdk-${Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
 };
 
-// node_modules/novitora/node_modules/@novitora/sdk/dist/esm/files.js
+// node_modules/@novitora/sdk/dist/esm/files.js
 var REFERENCE = /^(https?:\/\/|data:|[a-z]+_[A-Za-z0-9]+$)/i;
 var ONE_REQUEST = 20 * 1024 * 1024;
 var AT_ONCE = 4;
@@ -2452,9 +2554,9 @@ var uploadLimiter = (all) => {
   const own = limiter(AT_ONCE);
   return all ? (work2, signal) => own(() => all(work2, signal), signal) : own;
 };
-var isText = (value) => typeof value === "string";
+var isText2 = (value) => typeof value === "string";
 var referenceOf = (value, field) => {
-  if (isText(value)) {
+  if (isText2(value)) {
     if (REFERENCE.test(value))
       return value;
     throw new NovitoraError(`\`${field}\` is a text, but neither a link nor an id. A link starts with https://. For a file on your disk use fromPath("…") from "@novitora/sdk/node".`);
@@ -2462,18 +2564,22 @@ var referenceOf = (value, field) => {
   if (typeof value !== "object" || value === null || value instanceof Blob)
     return void 0;
   const { id } = value;
-  return isText(id) && /^[a-z]+_[A-Za-z0-9]+$/.test(id) ? id : void 0;
+  return isText2(id) && /^[a-z]+_[A-Za-z0-9]+$/.test(id) ? id : void 0;
 };
 var isFile = (value) => value instanceof Blob || value instanceof ArrayBuffer || ArrayBuffer.isView(value) || typeof value.blob === "function";
 var lastPart = (path2) => path2.split(/[\\/]/).pop() || "file";
 var checkAnswer = (value, field) => {
-  if (typeof Response !== "undefined" && value instanceof Response && !value.ok)
+  if (typeof Response === "undefined" || !(value instanceof Response))
+    return;
+  if (!value.ok)
     throw new NovitoraError(`The Response in \`${field}\` has the status ${value.status}.`);
+  if (value.bodyUsed)
+    throw new NovitoraError(`The Response in \`${field}\` was read already.`);
 };
 var openFile = async (value, field) => {
   if (value instanceof Blob) {
     const { name } = value;
-    return { blob: value, name: isText(name) && name ? lastPart(name) : "file" };
+    return { blob: value, name: isText2(name) && name ? lastPart(name) : "file" };
   }
   if (value instanceof ArrayBuffer || ArrayBuffer.isView(value)) {
     return { blob: new Blob([value]), name: "file" };
@@ -2489,18 +2595,18 @@ var openFile = async (value, field) => {
   }
   if (typeof value === "object" && value !== null && typeof value.blob === "function") {
     const file = value;
-    return { blob: await file.blob(), name: isText(file.name) && file.name ? lastPart(file.name) : "file" };
+    return { blob: await file.blob(), name: isText2(file.name) && file.name ? lastPart(file.name) : "file" };
   }
   throw new NovitoraError('files.upload() takes a file: a Blob, bytes, a Response, or fromPath("…").');
 };
 var formOf = async (fields) => {
   const boundary = `novitora-${crypto.randomUUID()}`;
-  const quoted = (text) => text.replace(/["\r\n]/g, (character) => encodeURIComponent(character));
+  const quoted2 = (text) => text.replace(/["\r\n]/g, (character) => encodeURIComponent(character));
   const pieces = [];
   for (const [field, value] of fields) {
     const head = `--${boundary}\r
-Content-Disposition: form-data; name="${quoted(field)}"`;
-    if (isText(value)) {
+Content-Disposition: form-data; name="${quoted2(field)}"`;
+    if (isText2(value)) {
       pieces.push(new Blob([`${head}\r
 \r
 ${value}\r
@@ -2508,7 +2614,7 @@ ${value}\r
       continue;
     }
     const type2 = /^[\w.+-]+\/[\w.+-]+$/.test(value.blob.type) ? value.blob.type : "application/octet-stream";
-    const start = `${head}; filename="${quoted(value.name)}"\r
+    const start = `${head}; filename="${quoted2(value.name)}"\r
 Content-Type: ${type2}\r
 \r
 `;
@@ -2563,7 +2669,7 @@ var sendFile = async (client, file, key, limit, options, patient = false) => {
     let failure;
     await Promise.all(missing.map(async (part) => {
       const body = blob.slice(part.offset, part.offset + part.size);
-      const call = { method: "PUT", path: part.url, body, headers, auth: false };
+      const call = { method: "PUT", path: part.url, body, headers, auth: false, patient };
       const put = async () => {
         if (expired)
           return;
@@ -2585,7 +2691,7 @@ var sendFile = async (client, file, key, limit, options, patient = false) => {
     if (failure !== void 0 && !expired)
       throw failure;
     if (!expired)
-      return client.json({ method: "GET", path: `/v1/files/${uploaded.id}` }, options);
+      return client.json({ method: "GET", path: `/v1/files/${uploaded.id}`, patient }, options);
     if (round >= 5)
       throw new NovitoraError("The addresses for this upload ran out again and again: the connection is too slow.");
     uploaded = await ask2();
@@ -2598,7 +2704,7 @@ var lookAt = (input2, entry = "") => {
   let named = 0;
   const look = (value, name, place, isMany, put) => {
     const wantsFile = name === "file" || name === "files" || name === "subtitles";
-    if (typeof value !== "object" && !(wantsFile && isText(value) && value) || value === null)
+    if (typeof value !== "object" && !(wantsFile && isText2(value) && value) || value === null)
       return value;
     const field = `${entry}${name}`;
     const spot = isMany ? `${field}[${place}]` : field;
@@ -2646,7 +2752,7 @@ var prepareInput = async (client, input2, key, limit, options) => {
         for (const { opened } of here)
           fields.push([field, opened]);
       else if (value !== void 0 && value !== null) {
-        fields.push([field, typeof value === "object" ? JSON.stringify(value) : String(value)]);
+        fields.push([field, typeof value === "object" ? jsonOf(value) : String(value)]);
       }
     }
     return { body: await formOf(fields) };
@@ -2706,7 +2812,7 @@ var at = (spot, name, error) => {
   return error;
 };
 
-// node_modules/novitora/node_modules/@novitora/sdk/dist/esm/pages.js
+// node_modules/@novitora/sdk/dist/esm/pages.js
 var Pages = class {
   #load;
   constructor(client, call, options) {
@@ -2727,7 +2833,7 @@ var Pages = class {
   }
 };
 
-// node_modules/novitora/node_modules/@novitora/sdk/dist/esm/generated/resources.js
+// node_modules/@novitora/sdk/dist/esm/generated/resources.js
 var Tools = class {
   #client;
   constructor(client) {
@@ -2921,7 +3027,7 @@ var Fonts = class {
   }
 };
 
-// node_modules/novitora/node_modules/@novitora/sdk/dist/esm/wait.js
+// node_modules/@novitora/sdk/dist/esm/wait.js
 var HOLD_SECONDS = 25;
 var GRACE_MS = 1e4;
 var ENDED = /* @__PURE__ */ new Set(["succeeded", "failed", "canceled", "finished"]);
@@ -2942,7 +3048,7 @@ var waitFor = async (client, { kind, note }, first, options, until, id = first?.
   const { maxWait: _, onUpdate, idempotencyKey: __, ...plain } = options;
   checkRequestOptions(plain);
   const path2 = `/v1/${kind}/${segment(id)}`;
-  let thing = first;
+  let thing = first?.status ? first : void 0;
   let heard = now();
   let failed = 0;
   let holds2 = true;
@@ -2991,8 +3097,8 @@ var waitFor = async (client, { kind, note }, first, options, until, id = first?.
       await sleep(Math.min(Math.max(0, rest), Math.max(0, until - now())), options.signal);
     }
   } catch (error) {
-    if (error instanceof NovitoraError && thing)
-      note(error, thing);
+    if (error instanceof NovitoraError)
+      note(error, thing ?? { id });
     throw error;
   }
   return thing;
@@ -3007,7 +3113,7 @@ var deadline = (maxWait) => {
 };
 var secondsLeft = (until) => Math.max(0, Math.floor((until - now()) / 1e3));
 
-// node_modules/novitora/node_modules/@novitora/sdk/dist/esm/batches.js
+// node_modules/@novitora/sdk/dist/esm/batches.js
 var BatchesWithRun = class extends Batches {
   #client;
   #uploads;
@@ -3044,7 +3150,7 @@ var BatchesWithRun = class extends Batches {
   }
 };
 
-// node_modules/novitora/node_modules/@novitora/sdk/dist/esm/download.js
+// node_modules/@novitora/sdk/dist/esm/download.js
 var SILENCE_MS = 6e4;
 var PROGRESS = 64 * 1024;
 var nameIn = (header) => {
@@ -3056,6 +3162,22 @@ var nameIn = (header) => {
     }
   }
   return header?.match(/filename\s*=\s*"([^"]*)"/i)?.[1] ?? header?.match(/filename\s*=\s*([^;"]+)/i)?.[1]?.trim();
+};
+var ZIP_END = 20 + 22 + 65535;
+var isWholeZip = (end, length) => {
+  const view = new DataView(end.buffer, end.byteOffset, end.length);
+  for (let at2 = end.length - 22; at2 >= 0; at2--) {
+    if (view.getUint32(at2, true) !== 101010256 || at2 + 22 + view.getUint16(at2 + 20, true) !== end.length)
+      continue;
+    const place = length - end.length + at2;
+    if (view.getUint32(at2 + 12, true) + view.getUint32(at2 + 16, true) === place)
+      return true;
+    if (at2 < 20 || view.getUint32(at2 - 20, true) !== 117853008)
+      continue;
+    if (Number(view.getBigUint64(at2 - 12, true)) === place - 76)
+      return true;
+  }
+  return false;
 };
 var Download = class {
   name;
@@ -3080,16 +3202,14 @@ var Download = class {
     return new Response(this.stream).text();
   }
 };
-var placeOf = async (client, source, options) => {
-  let thing;
-  if (typeof source !== "string")
-    thing = source;
-  else if (source.startsWith("job_")) {
-    thing = await client.json({ method: "GET", path: `/v1/jobs/${segment(source)}` }, options);
-  } else if (source.startsWith("batch_")) {
-    thing = await client.json({ method: "GET", path: `/v1/batches/${segment(source)}` }, options);
-  } else
-    thing = await client.json({ method: "GET", path: `/v1/files/${segment(source)}` }, options);
+var placeOf = async (client, source, options, origin) => {
+  if (typeof source !== "string" && typeof source?.id !== "string")
+    throw new NovitoraError("download() takes a job, a batch or a file, or the id of one.");
+  const id = typeof source === "string" ? source : source.id;
+  const kind = id.startsWith("job_") ? "jobs" : id.startsWith("batch_") ? "batches" : "files";
+  const isRead = typeof source !== "string" && (kind === "files" || "status" in source);
+  const thing = isRead ? source : await client.json({ method: "GET", path: `/v1/${kind}/${segment(id)}` }, options);
+  origin.thing = thing;
   if ("counts" in thing) {
     const batch = thing;
     const call2 = batch.download_url ? { method: "GET", path: batch.download_url, auth: false } : { method: "GET", path: `/v1/batches/${segment(batch.id)}/content` };
@@ -3110,10 +3230,24 @@ var placeOf = async (client, source, options) => {
   return { call, file };
 };
 var notTheResult = (why) => new NovitoraError(`This is not the result: ${why}.`);
+var about = ({ thing }, error) => {
+  const kind = /^(job|batch)_/.exec(thing?.id)?.[1];
+  if (kind && error instanceof NovitoraError && !error[kind])
+    Object.defineProperty(error, kind, { value: thing, enumerable: false });
+  return error;
+};
 var download = async (client, source, options) => {
-  const { call, file } = await placeOf(client, source, options);
+  const origin = { thing: typeof source === "string" ? { id: source } : source };
+  try {
+    return await begin(client, source, options, origin);
+  } catch (error) {
+    throw about(origin, error);
+  }
+};
+var begin = async (client, source, options, origin) => {
+  const { call, file } = await placeOf(client, source, options, origin);
   const plain = { ...call, headers: { "accept-encoding": "identity" } };
-  const open3 = (from, mark, own = options) => client.send(from === 0 ? plain : { ...plain, headers: { ...plain.headers, range: `bytes=${from}-`, ...mark ? { "if-range": mark } : {} } }, own, async (response, opened, before) => {
+  const open4 = (from, mark, own = options) => client.send(from === 0 ? plain : { ...plain, headers: { ...plain.headers, range: `bytes=${from}-`, ...mark ? { "if-range": mark } : {} } }, own, async (response, opened, before) => {
     opened();
     tried = Math.max(tried, before);
     return response;
@@ -3126,14 +3260,20 @@ var download = async (client, source, options) => {
   let since = 0;
   let tried = 1;
   let skip = 0;
+  let isZip = false;
+  const last2 = [];
+  let kept = 0;
+  const hasEnd = () => isZip;
   const check = ({ status, headers }) => {
+    if (status === 204)
+      throw notTheResult("an empty answer came");
     const tag = headers.get("etag");
     if (received > 0) {
       if (tag !== strong)
         throw new NovitoraError("The file changed while it was being downloaded.");
       skip = status === 206 ? 0 : received;
-      if (status !== 206)
-        return;
+    }
+    if (status === 206) {
       const [, start, whole] = headers.get("content-range")?.match(/^bytes (\d+)-\d+\/(\d+)?/) ?? [];
       if (Number(start) !== received)
         throw new NovitoraError("The server sent another part of the file than asked for.");
@@ -3141,17 +3281,19 @@ var download = async (client, source, options) => {
         size ??= Number(whole);
       if (size === null)
         throw new NovitoraError("The server does not say how much of the file is missing.");
-      return;
     }
-    packed = /\S/.test((headers.get("content-encoding") ?? "").replace(/identity/i, ""));
+    if (received > 0)
+      return;
+    packed = /\S/.test((headers.get("content-encoding") ?? "").replace(/identity|,/gi, ""));
     const length = headers.get("content-length");
-    const told = length !== null && !packed ? Number(length) : null;
+    const told = length !== null && !packed && status !== 206 ? Number(length) : null;
     size ??= told;
     if (!file && /^text\/html\b/i.test(headers.get("content-type") ?? ""))
       throw notTheResult("a web page came instead of the files");
     if (told !== null && told !== size)
       throw notTheResult(`${told} bytes came, and it has ${size}`);
     strong = tag && !tag.startsWith("W/") ? tag : null;
+    isZip = !file && /^application\/zip\b/i.test(headers.get("content-type") ?? "");
   };
   const take = async (response) => {
     try {
@@ -3164,24 +3306,24 @@ var download = async (client, source, options) => {
     reader = response.body?.getReader();
     since = received;
   };
-  const first = await open3(0, null);
+  const first = await open4(0, null);
   await take(first);
   const askAgain = async (cause) => {
-    for (let last2 = cause; ; ) {
+    for (let last3 = cause; ; ) {
       if (options.signal?.aborted)
         throw new AbortError();
-      const answer = last2 instanceof APIError ? last2 : void 0;
+      const answer = last3 instanceof APIError ? last3 : void 0;
       const pause = answer && !answer.retryable ? void 0 : pauseBefore(tried, answer?.headers);
       const lost = packed || received > 0 && !strong || !client.repeats(options);
       if (lost || tried >= TRIES || pause === void 0) {
-        throw last2 instanceof NovitoraError ? last2 : new APIConnectionError("The download broke off.", { cause: last2 });
+        throw last3 instanceof NovitoraError ? last3 : new APIConnectionError("The download broke off.", { cause: last3 });
       }
       await sleep(pause, options.signal);
       tried++;
       try {
-        return await open3(received, strong, { ...options, retries: false });
+        return await open4(received, strong, { ...options, retries: false });
       } catch (error) {
-        last2 = error;
+        last3 = error;
       }
     }
   };
@@ -3197,6 +3339,10 @@ var download = async (client, source, options) => {
           const missing = Math.max(skip, (size ?? 0) - received);
           if (missing > 0)
             throw new Error(`${missing} bytes are missing`);
+          if (hasEnd() && !isWholeZip(new Uint8Array(await new Blob(last2).arrayBuffer()), received)) {
+            size = null;
+            throw new Error("the end of the ZIP is missing");
+          }
           return void 0;
         }
         let bytes = part.value;
@@ -3212,6 +3358,15 @@ var download = async (client, source, options) => {
           throw notTheResult(`more than its ${size} bytes came`);
         if (received - since >= PROGRESS)
           tried = 1;
+        if (hasEnd()) {
+          const piece = bytes.slice(-ZIP_END);
+          last2.push(piece);
+          kept += piece.length;
+          for (let first2 = last2[0]; first2 && kept - first2.length >= ZIP_END; first2 = last2[0]) {
+            kept -= first2.length;
+            last2.shift();
+          }
+        }
         return bytes;
       } catch (cause) {
         await reader?.cancel().catch(() => {
@@ -3226,7 +3381,9 @@ var download = async (client, source, options) => {
   };
   const stream = new ReadableStream({
     async pull(controller) {
-      const bytes = await readOn();
+      const bytes = await readOn().catch((error) => {
+        throw about(origin, error);
+      });
       if (bytes)
         controller.enqueue(bytes);
       else
@@ -3237,14 +3394,13 @@ var download = async (client, source, options) => {
     }
   }, { highWaterMark: 0 });
   const type2 = first.headers.get("content-type");
-  const isZip = !file && /^application\/zip\b/i.test(type2 ?? "");
   const unnamed = isZip ? "result.zip" : "result";
   const given = file?.name ?? nameIn(first.headers.get("content-disposition")) ?? unnamed;
-  const safe = given.split(/[\\/]/).pop();
+  const safe = given.split(/[\\/]/).pop()?.replace(new RegExp("\\p{Cc}", "gu"), "");
   return new Download(!safe || safe === "." || safe === ".." ? unnamed : safe, size, type2, stream, isZip);
 };
 
-// node_modules/novitora/node_modules/@novitora/sdk/dist/esm/client.js
+// node_modules/@novitora/sdk/dist/esm/client.js
 var carried = (body) => "body" in body ? { ...body, headers: { "content-type": body.body.type } } : body;
 var FilesWithUpload = class extends Files {
   #client;
@@ -3327,7 +3483,9 @@ var Novitora = class {
   async wait(job, options = {}) {
     const until = deadline(options.maxWait);
     const known = typeof job === "string" ? void 0 : job;
-    const id = typeof job === "string" ? job : job.id;
+    const id = typeof job === "string" ? job : job?.id;
+    if (typeof id !== "string")
+      throw new NovitoraError("wait() takes a job, or its id.");
     return await this.#wait(known, options, until, id);
   }
   /**
@@ -3339,7 +3497,9 @@ var Novitora = class {
   }
   /** Any call of the API, also one that is newer than this library. */
   request(method, path2, call = {}, options = {}) {
-    if (!path2.startsWith("/") || path2.startsWith("//"))
+    if (typeof method !== "string" || !/^[\w-]+$/.test(method))
+      throw new NovitoraError("The method is a text, such as GET.");
+    if (typeof path2 !== "string" || !path2.startsWith("/") || path2.startsWith("//"))
       throw new NovitoraError("The path has to begin with /, such as /v1/jobs.");
     const safe = ["GET", "PUT", "DELETE"].includes(method.toUpperCase());
     return this.#client.json({
@@ -3347,6 +3507,7 @@ var Novitora = class {
       method: method.toUpperCase(),
       path: path2,
       repeat: safe ? "always" : "refused",
+      mayBeEmpty: true,
       ...options.idempotencyKey === void 0 ? {} : { takesKey: true }
     }, options);
   }
@@ -3377,29 +3538,62 @@ var Novitora = class {
   }
 };
 
-// node_modules/novitora/node_modules/@novitora/sdk/dist/esm/webhooks.js
+// node_modules/@novitora/sdk/dist/esm/webhooks.js
 var encoder = new TextEncoder();
 
-// node_modules/novitora/node_modules/@novitora/sdk/dist/esm/node.js
+// node_modules/@novitora/sdk/dist/esm/node.js
 runtime.fetch = nodeFetch;
 var FOUR_GIB = 2 ** 32;
+var WHY = {
+  ENOENT: "it is not there",
+  EACCES: "permission denied",
+  EPERM: "permission denied",
+  EEXIST: "a file is in the way",
+  ENOTDIR: "a file is in the way",
+  ENOSPC: "the disk is full",
+  EMFILE: "this program has too many files open"
+};
+var aboutFile = (what, cause) => {
+  const { code: code2 } = cause ?? {};
+  if (cause instanceof NovitoraError || typeof code2 !== "string" || !/^E[A-Z0-9]+$/.test(code2))
+    return cause;
+  const why = WHY[code2];
+  return Object.assign(new NovitoraError(`${what}: ${why ? `${why} (${code2})` : code2}.`, { cause }), { code: code2 });
+};
+var tryToOpen = async (path2) => (await open(path2)).close();
 var openPath = async (path2) => {
-  const { size, isFile: isFile3 } = await stat(path2).then((info) => ({ size: info.size, isFile: info.isFile() }));
-  if (!isFile3)
-    throw new NovitoraError(`${JSON.stringify(path2)} is not a file, perhaps a folder.`);
-  const blob = await openAsBlob(path2);
-  if (size >= FOUR_GIB && blob.size !== size) {
-    throw new NovitoraError(`${JSON.stringify(path2)} has ${size} bytes, too many for this version of Node.js to read.`);
+  try {
+    const info = await stat(path2);
+    if (!info.isFile())
+      throw new NovitoraError(`${JSON.stringify(path2)} is not a file, perhaps a folder.`);
+    if (process.platform === "win32")
+      await tryToOpen(path2);
+    else
+      await access(path2, constants.R_OK).catch(() => tryToOpen(path2));
+    const blob = await openAsBlob(path2);
+    if (info.size >= FOUR_GIB && blob.size !== info.size) {
+      const what = `${JSON.stringify(path2)} has ${info.size} bytes`;
+      throw new NovitoraError(`${what}, too many for this version of Node.js to read.`);
+    }
+    return blob;
+  } catch (error) {
+    throw aboutFile(`The file ${resolve(path2)} cannot be read`, error);
   }
-  return blob;
 };
 var fromPath = (path2, options = {}) => {
   checkNames(options, { name: true });
+  if (typeof path2 !== "string" && !(path2 instanceof URL))
+    throw new NovitoraError("fromPath() takes a path.");
   const place = path2 instanceof URL ? fileURLToPath(path2) : path2;
   return { name: options.name ?? basename(place), blob: () => openPath(place), check: () => openPath(place) };
 };
 var save = async (result, path2) => {
   const download2 = await result;
+  if (typeof path2 !== "string") {
+    await download2.stream.cancel().catch(() => {
+    });
+    throw new NovitoraError("save() takes a path.");
+  }
   const isFolder = path2.endsWith("/") || path2.endsWith(sep) || await stat(path2).then((info) => info.isDirectory(), () => false);
   const target = resolve(isFolder ? join(path2, basename(download2.name)) : path2);
   const partial = join(dirname(target), `.novitora-${randomBytes(6).toString("hex")}.part`);
@@ -3412,13 +3606,14 @@ var save = async (result, path2) => {
       throw new NovitoraError(`${JSON.stringify(target)} is not a file, perhaps a folder.`);
     await mkdir(dirname(target), { recursive: true });
     const source = Readable2.fromWeb(download2.stream);
-    await pipeline(source, createWriteStream(partial, { flags: "wx" }));
+    await pipeline2(source, createWriteStream(partial, { flags: "wx" }));
     await rename(partial, target);
   } catch (error) {
     await download2.stream.cancel().catch(() => {
     });
-    await rm(partial, { force: true });
-    throw error;
+    await rm(partial, { force: true }).catch(() => {
+    });
+    throw aboutFile(`The result cannot be saved as ${target}`, error);
   }
   return target;
 };
@@ -7047,7 +7242,7 @@ var offersFor = async (program2, names, before, word) => {
     const [, flag2 = "", value] = word.match(/^(--[^=]+)=(.*)$/s) ?? [];
     const option = flagOf(command, flag2);
     if (value !== void 0 && takesValue(option))
-      return (await valuesOf(names, line, option, value))?.map(([one, about]) => [`${flag2}=${one}`, about]);
+      return (await valuesOf(names, line, option, value))?.map(([one, about2]) => [`${flag2}=${one}`, about2]);
     return [
       ...command.options.filter(({ hidden }) => !hidden).map(({ long, description }) => [long ?? "", description]),
       ["--help", "show how it is used"]
@@ -7089,8 +7284,8 @@ ${before}
 ` : "files\n";
   }
   const cut = isBash ? word.lastIndexOf("=") + 1 : 0;
-  const lines = offers.filter(([one]) => one.startsWith(word) && /^[\w.=-]+$/.test(one)).map(([one, about = ""]) => {
-    const [first = ""] = about.replace(/[\p{Cc}`$\\]/gu, " ").split(/(?<=[.:]) /);
+  const lines = offers.filter(([one]) => one.startsWith(word) && /^[\w.=-]+$/.test(one)).map(([one, about2 = ""]) => {
+    const [first = ""] = about2.replace(/[\p{Cc}`$\\]/gu, " ").split(/(?<=[.:]) /);
     return `${one.slice(cut)}	${first.length > 80 ? `${first.slice(0, 79)}…` : first}
 `;
   });
@@ -7182,13 +7377,13 @@ var SCRIPTS = { bash: BASH, zsh: ZSH, fish: FISH, powershell: POWERSHELL };
 
 // node_modules/novitora/dist/doctor.js
 import { randomBytes as randomBytes3 } from "node:crypto";
-import { open, rm as rm3, statfs } from "node:fs/promises";
+import { open as open2, rm as rm3, statfs } from "node:fs/promises";
 import { release, type } from "node:os";
 import { join as join3, sep as sep2 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 
 // node_modules/novitora/dist/version.js
-var VERSION2 = "1.3.0";
+var VERSION2 = "1.3.1";
 
 // node_modules/novitora/dist/doctor.js
 var OURS = "https://api.novitora.com";
@@ -7319,46 +7514,46 @@ var checkKey = async (given, makeClient, { first, isOurs, signal }) => {
       notAsked
     ];
   const shown = shownKey(key);
-  const about = `${shown ? `${shown} from` : "the one in"} ${KEY_ENV}`;
+  const about2 = `${shown ? `${shown} from` : "the one in"} ${KEY_ENV}`;
   if (/^["'“‘]|["'”’]$/.test(key))
-    return [fail("key", `${about} has quotation marks around it`, "Set the variable without them."), notAsked];
+    return [fail("key", `${about2} has quotation marks around it`, "Set the variable without them."), notAsked];
   if (/^bearer\b/i.test(key))
-    return [fail("key", `${about} begins with the word Bearer`, "Set the variable to the key alone."), notAsked];
+    return [fail("key", `${about2} begins with the word Bearer`, "Set the variable to the key alone."), notAsked];
   let client;
   try {
     client = makeClient();
   } catch {
     const isOwn = /^nvt_[a-z0-9]+_self_[\w-]+$/.test(key);
     return isOwn ? [
-      fail("key", `${about} belongs to an API in your own network`, "Set NOVITORA_BASE_URL to its address."),
+      fail("key", `${about2} belongs to an API in your own network`, "Set NOVITORA_BASE_URL to its address."),
       notAsked
     ] : [
-      fail("key", `${about} has a space or another character that no key has`, `Copy it once more. ${isNew}`),
+      fail("key", `${about2} has a space or another character that no key has`, `Copy it once more. ${isNew}`),
       notAsked
     ];
   }
   const isReached = first?.isOurs === true || !isOurs && first?.isOurs === false && first.isApi === true;
   if (!isReached)
-    return [warn("key", `${about}, not tried: the API cannot be reached`), notAsked];
+    return [warn("key", `${about2}, not tried: the API cannot be reached`), notAsked];
   try {
     const { test, credits } = await client.account.get({ retries: false, timeout: PATIENCE_MS3, signal });
     const { available } = credits;
     return [
-      ok("key", `${about}, a ${test ? "test" : "live"} key that works`),
+      ok("key", `${about2}, a ${test ? "test" : "live"} key that works`),
       available === null ? ok("credits", test ? "a test key needs none" : "nothing can run out") : available > 0 ? ok("credits", available.toLocaleString("en")) : fail("credits", "none are left", "Buy some at novitora.com/pricing, or use a test key with our sample files.")
     ];
   } catch (error) {
     if (!(error instanceof APIError) || error.status >= 500)
-      return [warn("key", `${about}, not tried: its question got no answer. Try again`), notAsked];
+      return [warn("key", `${about2}, not tried: its question got no answer. Try again`), notAsked];
     const { status } = error;
     if (status !== 401) {
       const code2 = isOurs && /^[a-z_]{1,60}$/.test(error.code ?? "") ? `${error.code}, ${status}` : status;
-      return [fail("key", `${about} is refused for now (${code2})`, `Look at the key at ${KEYS_PAGE}.`), notAsked];
+      return [fail("key", `${about2} is refused for now (${code2})`, `Look at the key at ${KEYS_PAGE}.`), notAsked];
     }
     if (!shown)
-      return [fail("key", `${about} is no key of this API: those begin with nvt_live_ or nvt_test_`, isNew), notAsked];
+      return [fail("key", `${about2} is no key of this API: those begin with nvt_live_ or nvt_test_`, isNew), notAsked];
     return [
-      fail("key", `${about} is not valid: copied in part, deleted, or its time is over`, `Copy it whole. ${isNew}`),
+      fail("key", `${about2} is not valid: copied in part, deleted, or its time is over`, `Copy it whole. ${isNew}`),
       notAsked
     ];
   }
@@ -7408,7 +7603,7 @@ var checkClock = (answers) => {
 var checkFolder = async (cwd) => {
   const path2 = join3(cwd, `.novitora-doctor-${randomBytes3(6).toString("hex")}`);
   try {
-    const file = await open(path2, "wx");
+    const file = await open2(path2, "wx");
     try {
       await file.writeFile(Buffer.alloc(256 * 1024));
       await file.sync();
@@ -7448,9 +7643,9 @@ var examine = async ({ env: env3, cwd, signal, client: more }) => {
     warn("credits", "not known without a key that works")
   ];
   signal.throwIfAborted();
-  const used = ["HTTPS_PROXY", "HTTP_PROXY"].flatMap((name) => [name, name.toLowerCase()]).filter((name) => env3[name]);
+  const used2 = ["HTTPS_PROXY", "HTTP_PROXY"].flatMap((name) => [name, name.toLowerCase()]).filter((name) => env3[name]);
   const broken = base ? proxyFault(answers, base, env3) : void 0;
-  const proxy = broken ?? ok("proxy", used.length > 0 ? `set by ${used.join(" and ")}` : "none is set");
+  const proxy = broken ?? ok("proxy", used2.length > 0 ? `set by ${used2.join(" and ")}` : "none is set");
   const isOffline = !broken && answers.length > 1 && answers.every((one) => NO_WAY.includes(causeOf(one).code ?? ""));
   const places = [
     {
@@ -8456,7 +8651,7 @@ import { mkdtemp, rm as rm4 } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join as join5 } from "node:path";
 import { Transform } from "node:stream";
-import { pipeline as pipeline2 } from "node:stream/promises";
+import { pipeline as pipeline3 } from "node:stream/promises";
 var PipedFile = class {
   ends;
   folder;
@@ -8498,7 +8693,7 @@ var PipedFile = class {
           next(null, chunk);
       }
     });
-    await pipeline2(this.ends.stdinBytes(), count, createWriteStream2(this.path, { mode: 384 }), { signal });
+    await pipeline3(this.ends.stdinBytes(), count, createWriteStream2(this.path, { mode: 384 }), { signal });
     if (size === 0)
       throw new UsageError("Nothing came through the pipe. Did the command before it fail?");
   }
@@ -8540,13 +8735,13 @@ var sendOn = async (download2, { stdoutBytes, isTerminal }, signal) => {
 import { basename as basename5, dirname as dirname5, extname as extname4, join as join7 } from "node:path";
 
 // node_modules/novitora/dist/results.js
-import { access, constants } from "node:fs/promises";
+import { access as access2, constants as constants2 } from "node:fs/promises";
 import { basename as basename4, dirname as dirname4, extname as extname3, join as join6, resolve as resolve5 } from "node:path";
 
 // node_modules/novitora/dist/zip.js
-import { open as open2 } from "node:fs/promises";
+import { open as open3 } from "node:fs/promises";
 var sizesInZip = async (path2) => {
-  const file = await open2(path2);
+  const file = await open3(path2);
   try {
     const { size } = await file.stat();
     const read2 = async (start2, length2) => (await file.read(Buffer.alloc(length2), 0, length2, start2)).buffer;
@@ -8594,7 +8789,7 @@ var checkFolder2 = async (folder) => {
     there = dirname4(there);
   if (!(await infoOf(there))?.isDirectory())
     throw new UsageError(`${there} is not a folder, so nothing can go there.`);
-  await access(there, constants.W_OK).catch(() => {
+  await access2(there, constants2.W_OK).catch(() => {
     throw new UsageError(`No file can be saved in ${there}: it is not writable. Say with --out where the results go.`);
   });
 };
@@ -8625,6 +8820,7 @@ var pathFor = ({ file, folder, name: own, tool: tool2, isTaken }, name) => {
 };
 var isMain = ({ label }) => label === null;
 var mainOf = (job) => job.outputs.filter(isMain);
+var hasResult = (job) => mainOf(job).length > 0 || job.download_url !== null;
 var outputsOf = async (client, job, signal) => {
   if (job.output_count <= job.outputs.length)
     return job.outputs;
@@ -8633,6 +8829,7 @@ var outputsOf = async (client, job, signal) => {
     all.push(file);
   return all;
 };
+var withResult = async (client, job, signal) => mainOf(job).length > 0 ? job : { ...job, outputs: await outputsOf(client, job, signal) };
 var zipOf = ({ options, inputs }) => {
   const { file_name: wanted } = options;
   return `${typeof wanted === "string" ? wanted : stemOf(inputs[0]?.name ?? "result")}.zip`;
@@ -8691,16 +8888,16 @@ var checkFree = async (path2, overwrite) => {
   if (there && !overwrite)
     throw new NovitoraError(`${path2} exists. Pass --overwrite to replace it, or --out to save elsewhere.`);
 };
-var pipeJob = async (client, job, ends, signal, tell) => {
-  const count = mainOf(job).length;
-  if (count === 0)
+var pipeJob = async (client, ended, ends, signal, tell) => {
+  const job = await withResult(client, ended, signal);
+  if (!hasResult(job))
     return false;
-  if (count > 1)
+  if (mainOf(job).length > 1)
     tell("The result is several files, so a ZIP goes into the pipe.");
   await sendOn(await client.download(job, { signal }), ends, signal);
   return true;
 };
-var saveJob = async (client, job, place, signal, { claimed = /* @__PURE__ */ new Set(), isKnown = false } = {}) => {
+var saveJob = async (client, ended, place, signal, { claimed = /* @__PURE__ */ new Set(), isKnown = false } = {}) => {
   const keep = async (download2) => {
     const path2 = pathFor(place, download2.name);
     try {
@@ -8714,11 +8911,11 @@ var saveJob = async (client, job, place, signal, { claimed = /* @__PURE__ */ new
     }
     return save(download2, path2);
   };
+  const job = await withResult(client, ended, signal);
   if (isMisnamed(job, place))
     throw new NovitoraError("The result is several files. End --out with .zip, or with / and add --each.");
-  if (!place.each) {
-    return mainOf(job).length === 0 ? [] : [await keep(await client.download(job, { signal }))];
-  }
+  if (!place.each)
+    return hasResult(job) ? [await keep(await client.download(job, { signal }))] : [];
   const paths = [];
   for (const file of await outputsOf(client, job, signal)) {
     const path2 = pathFor(place, file.name);
@@ -8817,7 +9014,7 @@ var planTasks = async (tool2, fields, texts, flags, { client, cwd, signal, pipe 
   const isOneOf = first !== void 0 && tool2.needs_one_of.includes(first.name);
   const others = isOneOf ? tool2.needs_one_of.filter((name) => !isFile2(tool2, name)) : [];
   const instead = others.map((name) => fields[name]).filter((value) => !isEmpty(value));
-  const isText2 = instead.length > 0 && !instead.some((value) => /^\s*https?:\/\/\S+\s*$/i.test(String(value)));
+  const isText3 = instead.length > 0 && !instead.some((value) => /^\s*https?:\/\/\S+\s*$/i.test(String(value)));
   if (first && texts.length === 0 && instead.length === 0 && (isOneOf || first.min_files > 0)) {
     const or = others.map((name) => ` Or give --option ${name}=….`).join("");
     throw new UsageError(`Say which files: paths, patterns, a folder or https:// links.${or}`);
@@ -8949,7 +9146,7 @@ var planTasks = async (tool2, fields, texts, flags, { client, cwd, signal, pipe 
         files: [...files.map((one) => [main?.name, one]), ...beside],
         place,
         expected: isKnown ? pathFor(place, `x.${fields.to}`) : void 0,
-        isFixed: !flags.again && (own.length > 0 ? own.every((one) => one.fixed) : isText2)
+        isFixed: !flags.again && (own.length > 0 ? own.every((one) => one.fixed) : isText3)
       };
     };
     return !main || isTogether ? [taskOf(sources2)] : sources2.map((one) => taskOf([one]));
@@ -9034,7 +9231,7 @@ var say = (io, text) => io.stderr(`novitora: ${oneLine(text)}
 `);
 var printPath = (io, path2) => io.stdout(`${oneLine(path2)}
 `);
-var sayError = (io, about, error) => say(io, `${about}${error.message}${error.request_id ? ` (request ${error.request_id})` : ""}`);
+var sayError = (io, about2, error) => say(io, `${about2}${error.message}${error.request_id ? ` (request ${error.request_id})` : ""}`);
 var NotReadyError = class extends NovitoraError {
   constructor(seconds2 = 0) {
     super(`It is not ready after ${plural(seconds2, "second")}.`);
@@ -9161,7 +9358,7 @@ var runTool = async (name, texts, flags, context) => {
       for (const path2 of paths)
         printPath(io, path2);
   };
-  const open3 = [];
+  const open4 = [];
   for (const task of tasks) {
     const job = found.get(firstOf(task))?.job;
     const paths = stays.get(firstOf(task));
@@ -9169,14 +9366,14 @@ var runTool = async (name, texts, flags, context) => {
       note(task, job);
       give(task, paths);
     } else
-      open3.push(task);
+      open4.push(task);
   }
   if (tool2.returns_files && flags.wait) {
-    const folders = open3.flatMap(({ place }) => place.pipe ? [] : [place.file === void 0 ? place.folder : dirname6(place.file)]);
+    const folders = open4.flatMap(({ place }) => place.pipe ? [] : [place.file === void 0 ? place.folder : dirname6(place.file)]);
     for (const folder of new Set(folders))
       await checkFolder2(folder);
   }
-  const kept = tasks.length - open3.length;
+  const kept = tasks.length - open4.length;
   let done = kept;
   let unsent = 0;
   let isHopeless = false;
@@ -9191,7 +9388,7 @@ var runTool = async (name, texts, flags, context) => {
       resultOf(task).error = { message, code: null, param: null, request_id: null };
       return;
     }
-    const about = inputs.length === 0 ? "" : `${inputs.length > 2 ? plural(inputs.length, "file") : inputs.join(", ")}: `;
+    const about2 = inputs.length === 0 ? "" : `${inputs.length > 2 ? plural(inputs.length, "file") : inputs.join(", ")}: `;
     let job;
     let reference;
     const update = (one) => {
@@ -9225,7 +9422,7 @@ var runTool = async (name, texts, flags, context) => {
       const maxWait = flags.maxWait === void 0 ? {} : { maxWait: flags.maxWait * 1e3 };
       const ended = await client.run(tool2.name, input2, { ...options, ...maxWait, onUpdate: update });
       for (const one of ended.warnings)
-        tell(`${about}${one.message}`);
+        tell(`${about2}${one.message}`);
       if (!hasEnded(ended))
         throw new NotReadyError(flags.maxWait);
       if (task.place.pipe && await pipeJob(client, ended, io, signal, tell)) {
@@ -9245,9 +9442,9 @@ var runTool = async (name, texts, flags, context) => {
           return;
         const own2 = fields.reference ? "" : ` --reference ${reference}`;
         if (job)
-          tell(`${about}goes on as ${job.id}. Get it with: novitora jobs wait ${job.id}`);
+          tell(`${about2}goes on as ${job.id}. Get it with: novitora jobs wait ${job.id}`);
         else
-          tell(`${about}its job may go on. Look for it with: novitora jobs list${own2}`);
+          tell(`${about2}its job may go on. Look for it with: novitora jobs list${own2}`);
         return;
       }
       const told = describe(error);
@@ -9256,12 +9453,12 @@ var runTool = async (name, texts, flags, context) => {
       else if (job && !(error instanceof JobFailedError))
         told.message += `${hasEnded(job) ? " The job is done and paid." : ""} Get the result with: novitora jobs wait ${job.id} --out <path>`;
       resultOf(task).error = told;
-      sayError(io, told.message.startsWith(`${inputs[0]} `) ? "" : about, told);
+      sayError(io, told.message.startsWith(`${inputs[0]} `) ? "" : about2, told);
       ends.push(exitOf(error));
       isHopeless ||= isForAll(error);
     }
   };
-  await inLanes(open3, flags.concurrency, work2);
+  await inLanes(open4, flags.concurrency, work2);
   if (isList)
     io.stdout(`${JSON.stringify(tasks.map(resultOf), null, 2)}
 `);
@@ -10141,7 +10338,7 @@ var tellRunner = (command, text) => {
   const line = text.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
   console.log(`::${command}::${line}`);
 };
-console.warn = (text) => tellRunner("warning title=Novitora", text);
+console.warn = (text) => tellRunner("warning title=Novitora", withoutControls(text));
 var log2 = (text) => console.log(`novitora: ${text}`.replace(new RegExp("\\p{Cc}", "gu"), " ").replaceAll("##[", "## ["));
 var setOutput = (name, value) => {
   const end = randomUUID2();
@@ -10152,7 +10349,8 @@ ${end}
 };
 var fromWorkspace = (path2) => isAbsolute2(path2) ? relative2(workspace, path2).split(sep5).join("/") : path2;
 var some = (all, most) => all.length > most ? [...all.slice(0, most), `and ${all.length - most} more`] : all;
-var html = (text) => text.replace(/[&<>"'\r\n]/g, (one) => `&#${one.charCodeAt(0)};`);
+var withoutControls = (text) => text.replace(new RegExp("(?![\\r\\n])\\p{Cc}", "gu"), " ");
+var html = (text) => withoutControls(text).replace(/[&<>"'\r\n]/g, (one) => `&#${one.charCodeAt(0)};`);
 var summaryOf = (tool2, report3) => {
   const sorted = [...report3].sort((a, b) => Number(b.error !== null) - Number(a.error !== null));
   const cell = (texts) => `<td>${some(texts, 5).map(html).join("<br>")}</td>`;
@@ -10237,7 +10435,7 @@ var nameOf2 = ({ inputs }) => some(inputs, 2).join(", ") || tool;
 for (const one of report2) for (const path2 of one.outputs) log2(`${nameOf2(one)} -> ${path2}`);
 if (code !== 0) {
   const failed = report2.find(({ error }) => error !== null);
-  const about = failed ? `${nameOf2(failed)}: ${failed.error?.message}` : last;
-  tellRunner("error title=Novitora", failed && report2.length > 1 ? `${about} ${last}` : about);
+  const about2 = failed ? `${nameOf2(failed)}: ${failed.error?.message}` : last;
+  tellRunner("error title=Novitora", withoutControls(failed && report2.length > 1 ? `${about2} ${last}` : about2));
 }
 process.exitCode = code;

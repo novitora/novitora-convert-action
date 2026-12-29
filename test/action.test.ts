@@ -163,7 +163,7 @@ describe("a run that works", () => {
     const page = "https://novitora.com/docs/api/sdk-versions/action-1.1.0";
     Object.assign(api.beside, {
       deprecation: "@1893456000",
-      sunset: "Wed, 01 Jan 2031 00:00:00 GMT",
+      sunset: "\u009b31mWed, 01 Jan 2031 00:00:00 GMT",
       link: `<${page}>; rel="deprecation"; type="text/html"`,
     });
     const { exit, log, json } = await act({ files: "*.docx", to: "pdf" }, { GITHUB_ACTION_REF: "v1.1.0" });
@@ -171,6 +171,7 @@ describe("a run that works", () => {
     const warnings = log.split("\n").filter((line) => line.includes("outdated"));
     expect(warnings).toHaveLength(1);
     expect(warnings[0]).toMatch(/^::warning title=Novitora::/);
+    expect(warnings[0]).not.toMatch(/\p{Cc}/u);
     for (const part of [page, "Wed, 01 Jan 2031", "novitora-action/v1.1.0"]) expect(warnings[0]).toContain(part);
   });
 });
@@ -275,7 +276,7 @@ describe("words from outside", () => {
 
   it.skipIf(isWindows)("lets no file name give the runner a command or put HTML on the page", async () => {
     await put("x\n::error title=Fake::a.docx", "::set-output name=json::b.docx", "c##[add-mask]d.docx");
-    await put("bad\n::stop-commands::##[debug]e.docx", "<img src=x>|`f`.docx");
+    await put("bad\u001b[31m\n::stop-commands::##[debug]e.docx", "<img src=x>|`f`.docx");
     await put("in\n/etc/g.docx");
     const { log, summary, paths } = await act({ files: "*.docx\n*/etc/*.docx", to: "pdf" });
     expect(paths).toHaveLength(5);
@@ -283,10 +284,11 @@ describe("words from outside", () => {
     // How the runner finds commands: ActionCommand.cs in github.com/actions/runner.
     expect(log.split("\n").filter((line) => /^\s*::|##\[/.test(line))).toEqual([
       `::add-mask::${KEY}`,
-      "::error title=Novitora::bad%0A::stop-commands::##[debug]e.docx: The file is damaged. 5 of 6 files done, 1 failed.",
+      "::error title=Novitora::bad [31m%0A::stop-commands::##[debug]e.docx: The file is damaged. 5 of 6 files done, 1 failed.",
     ]);
     expect(summary).toContain("&#60;img src=x&#62;|`f`.docx");
     expect(summary).not.toContain("<img");
+    expect(log + summary).not.toContain("\u001b");
   });
 
   it("keeps the summary short enough for GitHub", async () => {
