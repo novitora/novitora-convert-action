@@ -1,0 +1,14 @@
+{
+  "repository": "novitora-convert-action",
+  "package": "novitora/novitora-convert-action",
+  "version": "1.1.5",
+  "commit": "61194adb2b8812b4c7c796995e880737e07b05a8",
+  "files": {},
+  "pull_requests": {
+    "12": "raise the Node.js library to 1.7.5"
+  },
+  "new_packages": [],
+  "changed_workflows": [],
+  "signed_at": "2026-12-29T23:54:02Z",
+  "key": "novitora-2026-1"
+}
