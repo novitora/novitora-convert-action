@@ -1,0 +1,14 @@
+{
+  "repository": "novitora-convert-action",
+  "package": "novitora/novitora-convert-action",
+  "version": "1.1.4",
+  "commit": "07a7cca0bc511c44bbc195fe75491957c956d3fb",
+  "files": {},
+  "pull_requests": {
+    "11": "the command line inside is 1.3.0, and the outputs list only jobs"
+  },
+  "new_packages": [],
+  "changed_workflows": [],
+  "signed_at": "2026-12-29T22:45:03Z",
+  "key": "novitora-2026-1"
+}
