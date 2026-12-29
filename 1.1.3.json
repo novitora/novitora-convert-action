@@ -1,0 +1,14 @@
+{
+  "repository": "novitora-convert-action",
+  "package": "novitora/novitora-convert-action",
+  "version": "1.1.3",
+  "commit": "f6ded14a931f43144b6bf7bd20df83217ea82c45",
+  "files": {},
+  "pull_requests": {
+    "10": "a version or a tool that ends shows as a warning on the run's page"
+  },
+  "new_packages": [],
+  "changed_workflows": [],
+  "signed_at": "2026-12-29T21:14:08Z",
+  "key": "novitora-2026-1"
+}
