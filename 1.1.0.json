@@ -1,0 +1,22 @@
+{
+  "package": "novitora/novitora-convert-action",
+  "version": "1.1.0",
+  "commit": "194f211960e3303f4caf69c21999000505e51a20",
+  "files": {},
+  "pull_requests": {
+    "2": "questions go to the help page of the API",
+    "3": "the README says that the beta preview has ended",
+    "4": "every tool of the API, and nothing is installed while it runs"
+  },
+  "other_commits": {
+    "f3846f2": "ownership notices, licence headers and a page for AI tools"
+  },
+  "new_packages": [],
+  "changed_workflows": [
+    ".github/workflows/example.yml",
+    ".github/workflows/release.yml",
+    ".github/workflows/test.yml"
+  ],
+  "signed_at": "2026-12-29T20:03:08Z",
+  "key": "novitora-2026-1"
+}
