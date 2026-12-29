@@ -23,7 +23,7 @@ if (typeof spdx !== "string" || !Array.isArray(headerLines) || headerLines.lengt
 }
 
 const rawLines = [`SPDX-License-Identifier: ${spdx}`, ...headerLines];
-const IGNORE_DIRS = new Set(["node_modules", ".git", ".release"]);
+const IGNORE_DIRS = new Set(["node_modules", ".git", "out"]);
 
 const TARGET_DIRS = [
   { dir: "dist", extensions: [".mjs"] },

@@ -1,17 +1,21 @@
 name: Release
 
-# Every push to main runs semantic-release. When a commit since the last tag is a feat, fix or perf, it tags
-# v<version>, moves the major tag (such as v1) to it, so `@v1` users get the change, and writes the GitHub release.
-# Other commits release nothing.
+# Every push to main asks scripts/release/plan.mjs whether a commit since the last version tag is a feat, fix or perf.
+# When one is, the version goes through jobs that share nothing but the finished files:
 #
-# The tag is pushed first, and a re-run after that releases nothing. So if moving v1 fails, run
-# scripts/move-major-tag.sh <version> with a token that can write tags; if only the GitHub release failed,
-# write it for the tag by hand.
+#   plan     reads the commits and works out the number and the notes. It may only read.
+#   tests    all of test.yml for this commit, on every system.
+#   build    makes dist/ anew in a closed container, with no key, no right to write and no cache, and stops when it is not
+#            what is committed.
+#   release  writes the release on GitHub with the list of parts, which makes the tag, and moves the major tag (such as
+#            v1), so that `@v1` gets the change. It runs no package of others.
+#
+# Any job can be started again on its own: the files stay with the run for 30 days, and a release that is out is only
+# checked. How to build the same files on your own machine: scripts/release/in-container.sh.
 on:
   push:
     branches: [main]
-  # Runs the same release from main by hand, for a first release or after an outage. semantic-release
-  # releases only from main, so a run from another branch releases nothing.
+  # Runs the same release from main by hand, after an outage.
   workflow_dispatch:
 
 permissions: {}
@@ -21,37 +25,70 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  test:
-    name: Test before release
-    runs-on: ubuntu-latest
-    permissions: {}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 24
-      - run: npm ci --ignore-scripts
-      - run: npm run build:check
-      - run: npm test
-
-  release:
-    name: Release
-    needs: test
+  plan:
+    name: Plan
+    if: github.ref == 'refs/heads/main' # started by hand on another branch, nothing goes out
     runs-on: ubuntu-latest
     permissions:
-      contents: write # push the version tags and create the GitHub release
+      contents: read
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
         with:
-          fetch-depth: 0
+          fetch-depth: 0 # every commit since the last version tag
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - id: plan
+        run: node scripts/release/plan.mjs
+
+  tests:
+    name: Tests
+    uses: $/.github/workflows/test.yml
+    permissions:
+      contents: read
+
+  build:
+    name: Build
+    needs: plan
+    if: needs.plan.outputs.version != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7.0.1
         with:
-          node-version: 26
-      - run: npm ci --ignore-scripts --prefix .release
-      - name: semantic-release
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: .release/node_modules/.bin/semantic-release
+          fetch-depth: 0 # the plan once more, for release.json
+          persist-credentials: false
+      - run: scripts/release/in-container.sh "$VERSION" out
+      - name: Add the plan and the list of parts
+        run: |
+          node scripts/release/plan.mjs release.json
+          node scripts/release/parts.mjs release.json out
+          mv release.json out/
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: package
+          path: out/
+          if-no-files-found: error
+          retention-days: 30
+          overwrite: true # for a job that is started again
+
+  release:
+    name: Release on GitHub
+    needs: [tests, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # the release, its tag, and v1
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: package
+          path: out
+      - env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/release/release-on-github.mjs out

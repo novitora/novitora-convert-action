@@ -1,0 +1,6 @@
+{
+  "package": "novitora-convert-action",
+  "repository": "novitora/novitora-convert-action",
+  "moving_major_tag": true,
+  "workflows_without_lock": ["example.yml"]
+}

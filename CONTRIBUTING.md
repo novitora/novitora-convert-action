@@ -24,4 +24,4 @@ Commit messages follow [Conventional Commits](https://www.conventionalcommits.or
 `fix:` for a bug fix, `docs:`, `test:`, `chore:` and so on. Releases are made from `main` automatically and move the
 `v1` tag. A breaking change stops the release: a new first number is decided by a person first.
 
-What more there is to say about a release goes into `.release/notes/<version>.md`. It becomes part of its notes.
+What more there is to say about a release goes into `release-notes/<version>.md`. It becomes part of its notes.

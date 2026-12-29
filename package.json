@@ -15,6 +15,7 @@
     "lint": "biome check .",
     "typecheck": "tsc -p tsconfig.json",
     "test": "vitest run",
+    "release:check": "node --test \"scripts/release/*.test.mjs\" && node scripts/release/check-workflows.mjs",
     "headers:write": "node scripts/check-headers.mjs --write",
     "notices:check": "node scripts/check-ownership-notices.mjs --verify-vendored notices/ownership-notice.json --repo-dir . --checks notices/surface-checks.json && node scripts/check-headers.mjs --check"
   },
