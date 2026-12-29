@@ -68,6 +68,8 @@ const describe = (name: string, to: string | null) => {
 export const startMockApi = async (port = 0) => {
   const starts: Start[] = [];
   const results = new Map<string, string>();
+  /** Headers that stand beside every answer. */
+  const beside: Record<string, string> = {};
   const run = ({ tool, options, files }: Start, address: string) => {
     const id = `job_${starts.length}`;
     const names = files.map(([, name]) => basename(name));
@@ -116,6 +118,8 @@ export const startMockApi = async (port = 0) => {
     const { method, headers } = request;
     const address = `http://${headers.host}`;
     const url = new URL(request.url ?? "", address);
+    // What the real API says beside every answer to a version that is outdated.
+    for (const [name, value] of Object.entries(beside)) response.setHeader(name, value);
     const answer = (status: number, body: unknown) => {
       response.writeHead(status, { "content-type": "application/json" });
       response.end(JSON.stringify(body));
@@ -170,7 +174,7 @@ export const startMockApi = async (port = 0) => {
   });
   await new Promise<void>((resolve) => server.listen(port, "127.0.0.1", resolve));
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  return { url, starts, close: () => new Promise((resolve) => server.close(resolve)) };
+  return { url, starts, beside, close: () => new Promise((resolve) => server.close(resolve)) };
 };
 
 if (import.meta.main) {

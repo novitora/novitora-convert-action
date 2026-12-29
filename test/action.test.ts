@@ -157,6 +157,22 @@ describe("a run that works", () => {
     expect({ exit, data: json[0].data }).toEqual({ exit: 0, data: { format: "pdf", title: "Our secret plan" } });
     expect(log + summary).not.toContain("secret");
   });
+
+  it("shows once on the page of the run that its version is outdated", async () => {
+    await put("a.docx", "b.docx", "c.docx");
+    const page = "https://novitora.com/docs/api/sdk-versions/action-1.1.0";
+    Object.assign(api.beside, {
+      deprecation: "@1893456000",
+      sunset: "Wed, 01 Jan 2031 00:00:00 GMT",
+      link: `<${page}>; rel="deprecation"; type="text/html"`,
+    });
+    const { exit, log, json } = await act({ files: "*.docx", to: "pdf" }, { GITHUB_ACTION_REF: "v1.1.0" });
+    expect({ exit, jobs: json.length }).toEqual({ exit: 0, jobs: 3 });
+    const warnings = log.split("\n").filter((line) => line.includes("outdated"));
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toMatch(/^::warning title=Novitora::/);
+    for (const part of [page, "Wed, 01 Jan 2031", "novitora-action/v1.1.0"]) expect(warnings[0]).toContain(part);
+  });
 });
 
 describe("a run that fails", () => {

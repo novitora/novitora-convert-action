@@ -8488,6 +8488,7 @@ var tellRunner = (command, text) => {
   const line = text.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
   console.log(`::${command}::${line}`);
 };
+console.warn = (text) => tellRunner("warning title=Novitora", text);
 var log2 = (text) => console.log(`novitora: ${text}`.replace(new RegExp("\\p{Cc}", "gu"), " ").replaceAll("##[", "## ["));
 var setOutput = (name, value) => {
   const end = randomUUID2();

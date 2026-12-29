@@ -55,6 +55,10 @@ const tellRunner = (command: string, text: string): void => {
   console.log(`::${command}::${line}`);
 };
 
+// The library says with this that its version, or a tool, is going to end: once, whatever the number of files. In the log
+// nobody reads it, so it becomes a warning on the page of the run.
+console.warn = (text: string): void => tellRunner("warning title=Novitora", text);
+
 /** A line for people. No name of a file in it is a command: those begin a line with `::`, or have `##[` anywhere. */
 const log = (text: string): void => console.log(`novitora: ${text}`.replace(/\p{Cc}/gu, " ").replaceAll("##[", "## ["));
 
