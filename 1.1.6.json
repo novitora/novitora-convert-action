@@ -1,0 +1,14 @@
+{
+  "repository": "novitora-convert-action",
+  "package": "novitora/novitora-convert-action",
+  "version": "1.1.6",
+  "commit": "e990d0168748fd6f1ab0da45bb5857000935b88e",
+  "files": {},
+  "pull_requests": {
+    "14": "Safer in workflows that others can start, and command line 1.5.2"
+  },
+  "new_packages": [],
+  "changed_workflows": [],
+  "signed_at": "2026-12-30T02:01:26Z",
+  "key": "novitora-2026-1"
+}
