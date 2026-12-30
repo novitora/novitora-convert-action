@@ -1,0 +1,16 @@
+{
+  "repository": "novitora-convert-action",
+  "package": "novitora/novitora-convert-action",
+  "version": "1.2.0",
+  "commit": "17023ff4c34a5c50ed22288ea54a63e44e3da0f3",
+  "files": {},
+  "pull_requests": {
+    "15": "a workflow converts only what has changed, and each failed file gets its own mark"
+  },
+  "new_packages": [],
+  "changed_workflows": [
+    ".github/workflows/test.yml"
+  ],
+  "signed_at": "2026-12-30T03:47:42Z",
+  "key": "novitora-2026-1"
+}
