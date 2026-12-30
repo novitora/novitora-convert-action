@@ -70,3 +70,34 @@ jobs:
           PATHS: ${{ steps.convert.outputs.paths }}
           JSON: ${{ steps.convert.outputs.json }}
         run: scripts/check-outputs.sh novitora-output/release-notes.pdf
+      # GitHub's own cache, twice with a server that knows nothing of the run before. A run takes the newest entry of its
+      # folder, or else the newest of the same work, and that can be one of another system: so each has a file of its own.
+      - run: |
+          own="$RUNNER_OS-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          { cat test/samples/release-notes.docx; echo "$own"; } > "test/samples/$own.docx"
+      - uses: ./ # zizmor: ignore[self-repository]
+        id: first
+        with:
+          files: test/samples/*.docx
+          to: pdf
+          cache: true
+          output-dir: cached-${{ matrix.os }}
+          api-key: nvt_live_eu_mock
+          base-url: ${{ env.MOCK_API }}
+      - run: scripts/start-mock-api.sh
+      - uses: ./ # zizmor: ignore[self-repository]
+        id: second
+        with:
+          files: test/samples/*.docx
+          to: pdf
+          cache: true
+          output-dir: cached-${{ matrix.os }}
+          api-key: nvt_live_eu_mock
+          base-url: ${{ env.MOCK_API }}
+      - name: The second run takes both files from the cache
+        env:
+          FIRST: ${{ steps.first.outputs.json }}
+          SECOND: ${{ steps.second.outputs.json }}
+        run: |
+          jq -e 'any(.from_record == false)' <<< "$FIRST"
+          jq -e 'length == 2 and all(.from_record)' <<< "$SECOND"

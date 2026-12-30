@@ -25,9 +25,16 @@ Node.js 24.
   can become a flag. Never start a shell.
 - **The key goes only to the input `base-url`,** never to an address from the environment: a step before can have set one.
 - **The key is hidden first of all,** and no message quotes an option: it can be a password.
-- **The log and the summary are read by others:** what a tool finds (`data`) goes only into the output `json`.
+- **The log and the summary are read by others:** what a tool finds (`data`) goes only into the output `json`, and what the
+  account has stands nowhere.
+- **The cache is an extra** (`kept.ts`): whatever is wrong with it, the files are converted. Everybody who can read the
+  repository can read it, and every job can write it. So the names of its entries are made with the API key, which also
+  seals the list in each, and a file counts only with its checksum. The results themselves lie there open.
+- **`FORM` in `kept.ts` is not the version of the action.** Another number makes every workflow pay for all its files once
+  more, so the notes of that release say what it costs.
+- **Ten marks:** GitHub shows ten errors and ten warnings of a step, so all of them go through `marks.ts`, which counts.
 - **A file's name is no command and no HTML:** the runner looks for `::` at the beginning of each line of the log and for
-  `##[` anywhere in it. So everything goes through `log()`, and names in the summary through `html()`.
+  `##[` anywhere in it. So everything goes through `log()` or `tellRunner()`, and names in the summary through `html()`.
 - `action.yml` and the tables in the README name the same inputs and outputs. A name of a release never goes away
   without a new first number.
 - Shell scripts start with a usage comment and run `set -euo pipefail`.
@@ -39,8 +46,10 @@ Node.js 24.
 ## Layout
 
 `action.yml` the inputs and outputs · `src/main.ts` the action · `dist/` what runs, built by `scripts/build.mjs`, with
-the licences of the packages inside · `test/mock-api.ts` a small Novitora on this machine · `test/action.test.ts` runs
-`dist/index.mjs` against it as a runner would · `scripts/` build, release and CI helpers · `.release/` pinned release
+the licences of the packages inside · `src/runner.ts` talking to the runner · `src/marks.ts` red and yellow marks ·
+`src/summary.ts` the table · `src/kept.ts` what the cache holds · `src/github-cache.ts` GitHub's calls for it ·
+`test/mock-api.ts` a small Novitora on this machine, `test/mock-cache.ts` a small cache of GitHub · `test/act.ts` runs
+`dist/index.mjs` against them as a runner would, for `test/action.test.ts` and `test/cache.test.ts` · `scripts/` build, release and CI helpers · `.release/` pinned release
 tools.
 
 ## Ownership, Licence Boundary, and Attribution

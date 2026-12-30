@@ -22,7 +22,7 @@
     "@biomejs/biome": "2.6.10",
     "@types/node": "^24.10.0",
     "esbuild": "0.28.2",
-    "novitora": "1.5.2",
+    "novitora": "1.5.3",
     "typescript": "5.9.3",
     "vitest": "5.1.2"
   }

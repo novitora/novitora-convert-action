@@ -1,85 +1,15 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
-import { spawn } from "node:child_process";
-import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { KEY, startMockApi } from "./mock-api.js";
+import { chmod, readdir, rm, symlink, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import type { Result } from "novitora";
+import { describe, expect, it } from "vitest";
+import { summaryOf } from "../src/summary.js";
+import { act, api, folder, put, read, workspace } from "./act.js";
+import { KEY } from "./mock-api.js";
 
-// These run dist/index.mjs, the file that the runner starts. After a change in src/, run `npm run build` first.
-const ACTION = fileURLToPath(new URL("../dist/index.mjs", import.meta.url));
 const isWindows = process.platform === "win32";
-// Some tests start the action many times, and on a busy machine each start takes a while.
-vi.setConfig({ testTimeout: 60_000 });
-let folder: string;
-let workspace: string;
-let api: Awaited<ReturnType<typeof startMockApi>>;
-beforeEach(async () => {
-  folder = await realpath(await mkdtemp(join(tmpdir(), "novitora-action-")));
-  workspace = join(folder, "workspace");
-  await mkdir(workspace);
-  api = await startMockApi();
-});
-afterEach(async () => {
-  await api.close();
-  await rm(folder, { recursive: true, force: true });
-});
-
-const put = async (...names: string[]) => {
-  for (const name of names) {
-    await mkdir(dirname(join(workspace, name)), { recursive: true });
-    await writeFile(join(workspace, name), `about ${name}`);
-  }
-};
-const read = (name: string) => readFile(join(workspace, name), "utf8");
-
-/** Runs the action as a runner does: inputs and files in the environment, defaults filled in. */
-const act = async (inputs: Record<string, string>, more: Record<string, string> = {}) => {
-  const files = { GITHUB_OUTPUT: join(folder, "output"), GITHUB_STEP_SUMMARY: join(folder, "summary") };
-  for (const file of Object.values(files)) await writeFile(file, "");
-  const given = {
-    tool: "convert",
-    "output-dir": "novitora-output",
-    together: "false",
-    "api-key": KEY,
-    "base-url": api.url,
-    ...inputs,
-  };
-  const env: Record<string, string | undefined> = {
-    ...process.env,
-    ...files,
-    GITHUB_WORKSPACE: workspace,
-    GITHUB_ACTION_REF: "v1",
-    ...more,
-  };
-  for (const [name, value] of Object.entries(given)) env[`INPUT_${name.toUpperCase()}`] = value;
-  const child = spawn(process.execPath, [ACTION], { cwd: workspace, env });
-  let log = "";
-  for (const stream of [child.stdout, child.stderr])
-    stream.on("data", (chunk) => {
-      log += chunk;
-    });
-  const exit = await new Promise((resolve) => child.once("close", resolve));
-  const outputs: Record<string, string> = {};
-  const written = await readFile(files.GITHUB_OUTPUT, "utf8");
-  const ends = new Set<string>();
-  for (const [, name = "", end = "", value = ""] of written.matchAll(/^(\w+)<<(.+)\n([\s\S]*?)\n\2$/gm)) {
-    outputs[name] = value;
-    ends.add(end);
-  }
-  // Whoever knew where an output ends could write another one with the name of a file.
-  expect(ends.size).toBe(2);
-  return {
-    exit,
-    log: log.replaceAll("\r\n", "\n"),
-    paths: outputs.paths?.split("\n").filter(Boolean).sort(),
-    json: JSON.parse(outputs.json ?? "null"),
-    summary: await readFile(files.GITHUB_STEP_SUMMARY, "utf8"),
-  };
-};
 
 describe("a run that works", () => {
   it("converts what the lines name, and tells later steps where the results are", async () => {
@@ -93,6 +23,9 @@ describe("a run that works", () => {
     expect(json).toHaveLength(3);
     expect(json[0]).toMatchObject({ inputs: ["docs/a.docx"], outputs: ["novitora-output/a.pdf"], credits: 1 });
     expect(log).toContain("novitora: docs/sub/b.docx -> novitora-output/sub/b.pdf\n");
+    // The log of a public repository is public.
+    expect(log).toContain("novitora: 3 files, 48 bytes. At least 3 credits.\n");
+    expect(log).not.toContain("1,000");
     expect(summary.match(/<td>succeeded<\/td>/g)).toHaveLength(3);
     expect(api.starts[0]?.userAgent).toMatch(/^novitora-action\/v1 novitora-cli\/\S+ novitora-node\//);
   });
@@ -181,8 +114,11 @@ describe("a run that fails", () => {
     await put("bad.docx", "good.docx");
     const { exit, log, paths, summary } = await act({ files: "*.docx", to: "pdf" });
     expect({ exit, paths }).toEqual({ exit: 1, paths: ["novitora-output/good.pdf"] });
-    expect(log).toContain("::error title=Novitora::bad.docx: The file is damaged. 1 of 2 files done, 1 failed.\n");
-    expect(summary).toContain("<tr><td>bad.docx</td><td>The file is damaged.</td><td>failed</td></tr>");
+    expect(log).toContain("novitora: 1 of 2 files done, 1 failed.\n");
+    expect(log).toContain("::error file=bad.docx,title=Novitora::bad.docx: The file is damaged.\n");
+    expect(summary).toContain("<p>2 files: 1 done, 1 failed. 15 bytes became 18 bytes. 1 credit.</p>");
+    const [bad, good] = ["bad.docx</td><td>The file is damaged.</td><td>14 bytes</td><td></td><td>0", "good.docx"];
+    expect(summary).toContain(`<tr><td>${bad}</td><td>failed</td></tr>\n<tr><td>${good}</td>`);
   });
 
   it("refuses a wrong input before anything is sent", async () => {
@@ -196,8 +132,11 @@ describe("a run that fails", () => {
       [{ files: "a.docx" }, "Say with --to what to make"],
       [{ files: " \n ", to: "pdf" }, "Say which files"],
       [{ files: "*.odt", to: "pdf" }, 'No files match "*.odt"'],
+      [{ files: "a.docx\n!", to: "pdf" }, "A line of files has nothing behind its !."],
+      [{ files: "a.docx\n!*.docx", to: "pdf" }, "A line with ! leaves out every file."],
       [{ tool: "nonsense", files: "a.docx" }, "There is no tool `nonsense`"],
       [{ files: "a.docx", to: "pdf", options: "qualty=7" }, "convert has no option"],
+      [{ files: "-", to: "pdf" }, "A line is only a dash. Write a file of that name as ./-"],
     ];
     for (const [inputs, message] of slips) {
       const { exit, log, paths, json, summary } = await act(inputs);
@@ -238,6 +177,119 @@ describe("a run that fails", () => {
       { NODE_OPTIONS: `--import=data:text/javascript,${cancel}` },
     );
     expect({ exit, log }).toEqual({ exit: 130, log: expect.stringContaining("stopped") });
+    const one = { inputs: ["a.docx"], outputs: [], error: null, credits: null, input_bytes: 7, output_bytes: null };
+    const report = ["succeeded", "running", "not_started"].map((status) => ({ ...one, status }) as unknown as Result);
+    expect(summaryOf("convert", report)).toContain("<p>3 files: 1 done, 2 not finished. 0 credits.</p>");
+  });
+});
+
+describe("marks at the files", () => {
+  const marksIn = (log: string, kind: string) => log.split("\n").filter((line) => line.startsWith(`::${kind} `));
+  const numbered = (start: string, count: number) =>
+    Array.from({ length: count }, (_, at) => `docs/${start}${String(at).padStart(2, "0")}.docx`);
+
+  it("stand at each file that failed, and the tenth counts the rest", async () => {
+    await put(...numbered("bad", 6), "docs/good.docx");
+    const six = marksIn((await act({ files: "docs", to: "pdf" })).log, "error");
+    const markAt = (path: string) => `::error file=${path},title=Novitora::${path}: The file is damaged.`;
+    expect(six).toEqual(numbered("bad", 6).map(markAt));
+    await put(...numbered("bad", 20));
+    const { exit, log, summary } = await act({ files: "docs", to: "pdf" });
+    expect(marksIn(log, "error")).toEqual([
+      ...numbered("bad", 20).slice(0, 9).map(markAt),
+      "::error title=Novitora::11 more files failed. The log has all of them.",
+    ]);
+    for (const path of numbered("bad", 20)) expect(log).toContain(`${path}: The file is damaged.`);
+    expect({ exit, rows: summary.match(/<td>failed<\/td>/g)?.length }).toEqual({ exit: 1, rows: 20 });
+  });
+
+  it("say once that the others were not sent", async () => {
+    await put(...numbered("a", 30));
+    const { exit, log } = await act({ files: "docs", to: "pdf", "api-key": "nvt_live_eu_wrong" });
+    const marks = marksIn(log, "error");
+    expect(exit).toBe(3);
+    expect(marks.length).toBeLessThanOrEqual(10);
+    expect(marks.filter((one) => /\d+ files were not sent/.test(one)).length).toBeLessThanOrEqual(1);
+    const refused = { status: "not_started", code: "invalid_api_key", message: "The key is not right." };
+    const unsent = { ...refused, code: null, message: "Not sent, because the answer would be the same." };
+    const report = [refused, unsent, unsent].map(({ status, ...error }) => ({
+      ...{ inputs: ["a.docx"], outputs: [], credits: null, input_bytes: 7, output_bytes: null },
+      ...{ status, error },
+    })) as unknown as Result[];
+    expect(summaryOf("convert", report)).toContain("<p>3 files: 0 done, 1 failed, 2 not sent. 0 credits.</p>");
+  });
+
+  it("are yellow for a remark, and none stands at a link or outside the workspace", async () => {
+    await put(...numbered("odd", 12));
+    const { exit, log } = await act({ files: "docs", to: "pdf" });
+    const marks = marksIn(log, "warning");
+    expect({ exit, count: marks.length }).toEqual({ exit: 0, count: 10 });
+    const font = "The font Gotham is not in odd00.docx. We used Montserrat.";
+    expect(marks[0]).toBe(`::warning file=docs/odd00.docx,title=Novitora::docs/odd00.docx: ${font}`);
+    expect(marks[9]).toBe("::warning title=Novitora::3 more remarks. The log has all of them.");
+    await writeFile(join(workspace, "..", "bad.docx"), "");
+    const { log: other } = await act({ files: "https://example.com/bad.docx\n../bad.docx", to: "pdf" });
+    expect(marksIn(other, "error")).toEqual([
+      "::error title=Novitora::https://example.com/bad.docx: The file is damaged.",
+      "::error title=Novitora::../bad.docx: The file is damaged.",
+    ]);
+  });
+
+  it.skipIf(isWindows)("stand at the right file whatever its name is", async () => {
+    await put("bad, a:b=100%.docx", "a:b/bad.docx");
+    const { log } = await act({ files: "*.docx", to: "pdf" });
+    const [mark] = marksIn(log, "error");
+    expect((await act({ files: "a:b", to: "pdf" })).log).toContain("::error file=a%3Ab/bad.docx,");
+    expect(mark).toBe(
+      "::error file=bad%2C a%3Ab=100%25.docx,title=Novitora::bad, a:b=100%25.docx: The file is damaged.",
+    );
+  });
+});
+
+describe("which files", () => {
+  it("leaves out what a line with ! names, and not what a pattern with !( ) means", async () => {
+    await put("docs/a.docx", "docs/drafts/b.docx", "docs/drafts/deep/c.docx", "docs/d.docx");
+    const some = await act({ files: "docs/**/*.docx\n!docs/drafts/**\n! docs/d.docx", to: "pdf" });
+    expect({ exit: some.exit, paths: some.paths }).toEqual({ exit: 0, paths: ["novitora-output/a.pdf"] });
+    expect(some.log).not.toContain("--exclude");
+    await put("a.docx", "d.docx");
+    const pattern = await act({ files: "!(a).docx", to: "pdf", "output-dir": "other" });
+    expect(pattern.paths).toEqual(["other/d.pdf"]);
+  });
+
+  it("takes finding nothing as an error, a remark or nothing", async () => {
+    await put("a.docx");
+    const files = "*.odt\nmissing.docx";
+    expect((await act({ files, to: "pdf" })).exit).toBe(2);
+    for (const word of ["warn", "ignore"]) {
+      const nothing = await act({ files, to: "pdf", "if-no-files-found": word });
+      expect(nothing).toMatchObject({ exit: 0, paths: [], json: [] });
+      expect(nothing.log.match(/^::warning title=Novitora::No file/gm)?.length ?? 0).toBe(word === "warn" ? 2 : 0);
+      expect(nothing.summary).toContain("<p>Nothing was converted: no files were found.</p>");
+      const rest = await act({ files: `a.docx\n${files}`, to: "pdf", "if-no-files-found": word });
+      expect(rest).toMatchObject({ exit: 0, paths: ["novitora-output/a.pdf"] });
+    }
+    expect((await act({ files: "a.docx\n!a.docx", to: "pdf", "if-no-files-found": "ignore" })).exit).toBe(0);
+    const album = { files: "*.png", to: "pdf", together: "true", "if-no-files-found": "ignore" };
+    expect(await act(album)).toMatchObject({ exit: 0, json: [] });
+    expect((await act({ files, to: "pdf", "if-no-files-found": "no" })).log).toContain(
+      "if-no-files-found has to be error, warn or ignore.",
+    );
+  });
+
+  it("stays green without a key only when `without-key` says so", async () => {
+    await put("a.docx");
+    const fork = { files: "a.docx", to: "pdf", "api-key": "" };
+    expect(await act(fork)).toMatchObject({ exit: 2, log: expect.stringContaining("for a pull request from a fork") });
+    const { exit, log, paths, json, summary } = await act({ ...fork, "without-key": "skip" });
+    expect({ exit, paths, json }).toEqual({ exit: 0, paths: [], json: [] });
+    for (const place of [log, summary]) expect(place).toContain("Nothing was converted, because there is no API key.");
+    expect(log).not.toMatch(/^::/m);
+    // The address can lie in a secret as well, and then it is gone too.
+    expect((await act({ ...fork, "without-key": "skip", "base-url": "" })).exit).toBe(0);
+    // A slip in the workflow is told all the same.
+    expect((await act({ ...fork, "without-key": "skip", each: "yes" })).exit).toBe(2);
+    expect(api.starts).toHaveLength(0);
   });
 });
 
@@ -297,7 +349,7 @@ describe("words from outside", () => {
     // How the runner finds commands: ActionCommand.cs in github.com/actions/runner.
     expect(log.split("\n").filter((line) => /^\s*::|##\[/.test(line))).toEqual([
       `::add-mask::${KEY}`,
-      "::error title=Novitora::bad [31m%0A::stop-commands::##[debug]e.docx: The file is damaged. 5 of 6 files done, 1 failed.",
+      "::error file=bad [31m%0A%3A%3Astop-commands%3A%3A##[debug]e.docx,title=Novitora::bad [31m%0A::stop-commands::##[debug]e.docx: The file is damaged.",
     ]);
     expect(summary).toContain("&#60;img src=x&#62;|`f`.docx");
     expect(summary).not.toContain("<img");
@@ -336,7 +388,8 @@ describe("words from outside", () => {
       });
     }
     expect(api.starts).toEqual([]);
-    expect((await readdir(folder)).sort()).toEqual(["output", "own.docx", "summary", "workspace"]);
+    const others = (await readdir(folder)).filter((one) => one !== "temp" && join(folder, one) !== workspace);
+    expect(others.sort()).toEqual(["output", "own.docx", "summary"]);
     // A folder inside the one for the results, where the result of `docs/sub/b.docx` would go.
     await put("docs/hooks/b.docx", "results/a.txt", "good/sub/a.txt");
     await symlink(folder, join(workspace, "results", "hooks"));
