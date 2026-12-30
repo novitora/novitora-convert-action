@@ -17,8 +17,6 @@ const { metafile } = await build({
   bundle: true,
   platform: "node",
   target: "node24",
-  // Ours, and not the older one that `novitora` brings: it locks what it needs, so npm's `overrides` do not reach it.
-  alias: { "@novitora/sdk": "@novitora/sdk" },
   format: "esm",
   charset: "utf8",
   legalComments: "none",

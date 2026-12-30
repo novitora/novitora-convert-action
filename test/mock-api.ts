@@ -56,6 +56,8 @@ const describe = (name: string, to: string | null) => {
     file_fields: fields,
     needs_one_of: needs,
     returns_files: name !== "file-info",
+    price: { credits: 1, extra_credits: 0, unit: null, unit_size: null },
+    max_run_seconds: 2700,
     input_schema: {
       required,
       properties: to ? { ...properties, to: { enum: [to] } } : properties,
@@ -63,6 +65,25 @@ const describe = (name: string, to: string | null) => {
     },
     settings_schema: { properties: { reference: {}, password: {} }, additionalProperties: false },
   };
+};
+
+/** What only the owner of the key may read: not everybody who can open the log of a public repository. */
+export const ACCOUNT = {
+  test: false,
+  credits: { available: 12345 },
+  caller: { caps: [{ of: "key", period: "day", credits: 800, spent: 77, resets_at: null }] },
+};
+
+/** Files that cannot be paid, and what the real API says about each. */
+const MONEY: Record<string, string> = {
+  "empty.docx": "This job needs 2 credits and you have 12,345. Add credits on the website, then send it again.",
+  "capped.docx":
+    "This key may use 800 credits a day and has 77 left, and this job needs 723. Raise its limit on the website, or wait for the next day.",
+  "hour.docx":
+    "This key may use 800 credits an hour and has none left. Raise its limit on the website, or wait for the next hour.",
+  "one.docx": "This job needs 2 credits and you have 77 credits left. Add credits on the website, then send it again.",
+  "low.docx":
+    "This key's limit of 800 credits a day was too low for this job to end. Raise its limit on the website, or wait for the next day.",
 };
 
 export const startMockApi = async (port = 0) => {
@@ -138,6 +159,7 @@ export const startMockApi = async (port = 0) => {
     if (!isPublic && headers.authorization !== `Bearer ${KEY}`)
       return refuse(401, "invalid_credentials", "The key is not right.");
     if (group === "jobs") return answer(200, { data: [], next_cursor: null });
+    if (group === "account") return answer(200, ACCOUNT);
     if (group === "formats") {
       const formats = TOOLS.convert?.fields[0]?.accepts ?? [];
       const from = url.searchParams.get("from_format");
@@ -169,6 +191,8 @@ export const startMockApi = async (port = 0) => {
       if (TOOLS[tool].fields.some((one) => one.name === name))
         start.files.push([name, value instanceof File ? value.name : String(value)]);
       else start.options[name] = String(value);
+    const why = MONEY[basename(start.files[0]?.[1] ?? "")];
+    if (why) return refuse(402, "insufficient_credits", why);
     starts.push(start);
     answer(201, run(start, address));
   });
