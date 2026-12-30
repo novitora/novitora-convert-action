@@ -210,7 +210,7 @@ A link is read anew in each run, so it costs again. So does every file with `aga
   [`novitora`](https://github.com/novitora/novitora-cli) command that it is built on, and our checks build that file
   again and compare. So a commit pins all of it: `novitora/novitora-convert-action@<full commit SHA>`.
 
-It runs on Linux, macOS and Windows. A runner of your own has to be version 2.327.1 or later.
+A runner of your own has to be version 2.327.1 or later; see [Where it runs](#where-it-runs).
 
 ## What a request tells us
 
@@ -232,6 +232,14 @@ second part off, give the step `env: { NOVITORA_TELEMETRY: 0 }`.
 ## Versions
 
 `@v1` follows the latest 1.x release. What breaks a workflow gets a new first number.
+
+## Where it runs
+
+<!-- places -->
+
+Tested on Linux, macOS and Windows, and inside of a container.
+
+<!-- /places -->
 
 ## Support
 

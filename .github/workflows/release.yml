@@ -7,6 +7,7 @@ name: Release
 #   tests      all of test.yml for this commit, on every system.
 #   build      makes dist/ anew in a closed container, with no key, no right to write and no cache, and stops when it is not
 #              what is committed.
+#   everywhere tries the built action in every place we name, including macOS, Windows and container jobs.
 #   hand-over  says that the version waits. It may do nothing.
 #
 # We build it once more outside GitHub, compare, and sign it on the branch `approvals`. Only then the tag and the release are
@@ -90,10 +91,35 @@ jobs:
           if-no-files-found: error
           retention-days: 30
           overwrite: true # for a job that is started again
+      - name: Assemble the action folder for Everywhere
+        run: |
+          mkdir -p out-action/dist
+          cp action.yml README.md out-action/
+          cp out/index.mjs out/licenses.txt out-action/dist/
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: packed
+          path: out-action/
+          if-no-files-found: error
+          retention-days: 1
+          overwrite: true
+
+  everywhere:
+    name: Everywhere
+    needs: [plan, build]
+    if: needs.plan.outputs.version != ''
+    uses: novitora/novitora-test-server/.github/workflows/everywhere.yml@29828e3ea93a06fb0473a34c8d3e26a61926e1cf # zizmor: ignore[stale-action-refs]
+    permissions:
+      contents: read
+    with:
+      package: action
+      artifact: packed
+      long: true
+      commit: 29828e3ea93a06fb0473a34c8d3e26a61926e1cf
 
   hand-over:
     name: Hand over ${{ needs.plan.outputs.version }}
-    needs: [plan, tests, build]
+    needs: [plan, tests, build, everywhere]
     runs-on: ubuntu-latest
     permissions: {}
     steps:
