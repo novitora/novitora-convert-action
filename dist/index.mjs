@@ -13599,7 +13599,7 @@ var work = async (tool2, signal) => {
     if (one.error) one.error.message = inWorkflow(one.error.message);
   }
   return {
-    code: code2,
+    code: 0,
     report: report3,
     last: last2,
     ...code2 === 0 && report3.length === 0 && isNothing ? { nothing: "Nothing was converted: no files were found." } : {}

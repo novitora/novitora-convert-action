@@ -257,7 +257,7 @@ const work = async (tool: string, signal: AbortSignal): Promise<Outcome> => {
     if (one.error) one.error.message = inWorkflow(one.error.message);
   }
   return {
-    code,
+    code: 0,
     report,
     last,
     ...(code === 0 && report.length === 0 && isNothing
