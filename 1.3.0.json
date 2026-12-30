@@ -1,0 +1,27 @@
+{
+  "repository": "novitora-convert-action",
+  "package": "novitora/novitora-convert-action",
+  "version": "1.3.0",
+  "commit": "196761027d8b374ba8d93ea4b7fa9c07d0589a0a",
+  "files": {
+    "action.yml": "sha512-FwpzZEaoOC5yYvIZ+ygZgyXLxMqjjTTDaYqBmtgblBxV+LGitK3H/f4gnEPV4WcAiSUta5CxO8+5EZ4i1XRb3A==",
+    "dist/index.mjs": "sha512-pWHIGJM06WS6IpCtBsejv0pUimyMQCPrTKDcaM0Xg0KlR9BsZdzlLpiE6fcsSE+Bkj37ca7/ooRynaTRbwEmTw=="
+  },
+  "pull_requests": {
+    "13": "the action is built in a closed container, apart from the tools that release it",
+    "16": "an example workflow that nobody needs is gone",
+    "17": "a version waits for our yes from outside GitHub before it goes out",
+    "18": "a request says how the calls before it ended, with a switch, and the newest command line comes in"
+  },
+  "new_packages": [],
+  "changed_workflows": [
+    ".github/dependabot.yml",
+    ".github/workflows/actions.lock",
+    ".github/workflows/example.yml",
+    ".github/workflows/release.yml",
+    ".github/workflows/security.yml",
+    ".github/workflows/test.yml"
+  ],
+  "signed_at": "2026-12-30T12:15:20Z",
+  "key": "novitora-2026-1"
+}
