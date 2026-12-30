@@ -11,8 +11,6 @@ Node.js 24.
   `npm run notices:check`, `npm run release:check`. The tests start the built file, so build after every change in `src/`.
 - `npm run build:check` builds again and fails when `dist/` is not what is committed.
 - `actionlint`, `zizmor --persona=pedantic .` and `shellcheck scripts/*.sh` before a pull request.
-- `.github/workflows/example.yml` runs the released `@v1` on production. Start it by hand; its secret
-  `NOVITORA_API_KEY` can be a test key.
 
 ## Rules
 
@@ -46,8 +44,7 @@ Node.js 24.
   machine it gives the same bytes. So no date, path or machine may get into `dist/`.
 - **A job that may write installs nothing** and takes no stored secret. Nothing starts a program through `npx`.
   `npm run release:check` holds that. After a change of an action run `gh actions-lock .github/workflows/<file>`
-  (`github/gh-actions-lock`), which renews `.github/workflows/actions.lock`. `example.yml` stays out of it: it runs the
-  newest `@v1`.
+  (`github/gh-actions-lock`), which renews `.github/workflows/actions.lock`.
 - No API keys or tokens in the repository, tests or logs; the mock key is `nvt_live_eu_mock`.
 
 ## Layout
