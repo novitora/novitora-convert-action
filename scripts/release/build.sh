@@ -19,6 +19,13 @@ build)
   npm run build
   diff -r /tmp/committed dist || { echo "build: dist/ is not what the source makes" >&2; exit 1; }
   cp dist/index.mjs dist/licenses.txt "$3"
+  # Only a trial can be broken on purpose, to see that nothing broken gets out.
+  [[ "${BROKEN_ON_PURPOSE:-none}" == none || "$2" == *rc* ]] || { echo "build: $2 is no trial" >&2; exit 1; }
+  case "${BROKEN_ON_PURPOSE:-}" in
+  "" | none) ;;
+  changed-files) echo "// changed on purpose" >> "$3/index.mjs" ;;
+  *) echo "build: BROKEN_ON_PURPOSE=$BROKEN_ON_PURPOSE?" >&2; exit 1 ;;
+  esac
   ;;
 *) echo "usage: build.sh fetch | build <version> <output folder>" >&2; exit 1 ;;
 esac

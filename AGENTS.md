@@ -38,10 +38,12 @@ Node.js 24.
 - `action.yml` and the tables in the README name the same inputs and outputs. A name of a release never goes away
   without a new first number.
 - Shell scripts start with a usage comment and run `set -euo pipefail`.
-- Conventional Commits; a `feat` or `fix` on `main` releases `v<version>` and moves `v<major>`
-  (`scripts/release/plan.mjs`, `.github/workflows/release.yml`) once all of `test.yml` is green. Never move a version tag
-  by hand. A commit that is marked as breaking stops the release: a person decides about a new first number. What a person
-  writes about a version goes into `release-notes/<version>.md`.
+- Conventional Commits; a `feat` or `fix` on `main` makes a version (`scripts/release/plan.mjs`, `.github/workflows/release.yml`)
+  once all of `test.yml` is green, and it waits without a tag. Nobody gets it before we have built it once more outside
+  GitHub, compared the files and signed them. The tag `v<version>`, the release and `v<major>` are made there too: no workflow can, and
+  neither can a push. A commit that is marked as breaking stops the release: a person decides about a new first number.
+  What a person writes about a version goes into `release-notes/<version>.md`.
+- To try the way of a release, start `release.yml` by hand with `trial`. `broken` spoils the files on purpose.
 - **Same source, same file:** a release is built by `scripts/release/in-container.sh <version> <folder>`, and on your
   machine it gives the same bytes. So no date, path or machine may get into `dist/`.
 - **A job that may write installs nothing** and takes no stored secret. Nothing starts a program through `npx`.
