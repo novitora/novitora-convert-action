@@ -15,7 +15,7 @@ inputs:
     required: false
     default: convert
   files:
-    description: "What to work on, one on each line: files, patterns such as `docs/**/*.docx`, folders, or https:// links."
+    description: "What to work on, one on each line: files, patterns such as `docs/**/*.docx`, folders, or https:// links. A line that begins with `!` takes files away."
     required: false
   to:
     description: The format to make, such as `pdf`, `webp` or `mp3`. Needed for `convert`.
@@ -41,6 +41,18 @@ inputs:
     description: "`true` does the same work once more, and it costs again. Without it, a run within 24 hours picks up the same jobs."
     required: false
     default: "false"
+  cache:
+    description: "`true` keeps the results in GitHub's cache, so that later runs convert only what has changed. Whoever can read the repository can read its cache."
+    required: false
+    default: "false"
+  if-no-files-found:
+    description: "What a line of `files` that finds nothing is: `error`, `warn` or `ignore`."
+    required: false
+    default: error
+  without-key:
+    description: "What a run without an API key does, as one for a pull request from a fork: `fail`, or `skip` to convert nothing and stay green."
+    required: false
+    default: fail
   output-dir:
     description: The folder for the results. Files of the same name are replaced.
     required: false
@@ -57,7 +69,9 @@ outputs:
   paths:
     description: The paths of the results from the workspace, one on each line.
   json:
-    description: "A JSON list with an entry for each job: `inputs`, `job_id`, `status`, `outputs`, `data`, `credits`, `warnings`, `error`."
+    description: "A JSON list with an entry for each job: `inputs`, `job_id`, `status`, `outputs`, `data`, `credits`, `warnings`, `input_bytes`, `output_bytes`, `from_record`, `error`."
+  json-file:
+    description: The path of a file with the same list, for one that is too long for a variable.
 
 runs:
   using: node24

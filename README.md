@@ -37,7 +37,23 @@ jobs:
 ```
 
 A result keeps the name of its file, and the folders that the pattern found: `docs/2026/guide.docx` becomes
-`novitora-output/2026/guide.pdf`. The page of the run has a table with every file and its result.
+`novitora-output/2026/guide.pdf`. The page of the run has a table with every file, its result, the size before and after,
+and the credits.
+
+A line that begins with `!` takes files away, wherever it stands:
+
+```yaml
+- uses: novitora/novitora-convert-action@v1
+  with:
+    files: |
+      docs/**/*.docx
+      !docs/drafts
+      !*-old.docx
+    to: pdf
+    api-key: ${{ secrets.NOVITORA_API_KEY }}
+```
+
+A file whose own name begins with `!` is written as `./!name.docx`.
 
 ### Every tool
 
@@ -82,29 +98,62 @@ Options can be JSON as well, for example when another step makes them:
 
 A password comes from a secret, and GitHub hides it in the log: `options: password=${{ secrets.PDF_PASSWORD }}`.
 
+## Only what has changed
+
+With `cache: true` the results stay in [GitHub's cache](https://docs.github.com/actions/reference/workflows-and-actions/dependency-caching)
+of the repository. The next run takes those of all unchanged files from there: without an upload, a wait or credits.
+
+```yaml
+- uses: novitora/novitora-convert-action@v1
+  with:
+    files: docs/**/*.docx
+    to: pdf
+    cache: true
+    api-key: ${{ secrets.NOVITORA_API_KEY }}
+```
+
+- **Whoever can read the repository can read its cache.** In a public repository that is everybody, through a pull
+  request. So leave it off when the results are more private than the repository.
+- A file counts as unchanged when its bytes, its name, the tool and the options are the same. Every result is in
+  `output-dir` afterwards, new or not. Links are read anew each time.
+- Your API key seals the list of what is kept, so the action takes nothing that another job put there. With a new key it
+  begins with an empty cache.
+- A pull request finds the results of the branch that it goes to. What it adds itself, only its own later runs find.
+- GitHub deletes what no run has used for 7 days, and the oldest when a repository has more than 10 GB. Then those files
+  are converted again. Results of more than 5 GB in one step are not kept.
+- When the cache cannot be reached, the action says so and converts everything. GitHub Enterprise Server has none that it
+  can use.
+
 ## Inputs
 
-| Input         | Default                    |                                                                                    |
-| ------------- | -------------------------- | ---------------------------------------------------------------------------------- |
-| `api-key`     | needed                     | Your API key, from a secret                                                        |
-| `tool`        | `convert`                  | The tool to run                                                                    |
-| `files`       |                            | Files, patterns, folders or `https://` links, one on each line                     |
-| `to`          |                            | The format to make, such as `pdf`, `webp` or `mp3`. `convert` needs it             |
-| `from`        |                            | The format of the files, when their names do not say it                            |
-| `options`     |                            | Options of the tool: `name=value` on each line, or a JSON object                   |
-| `file-fields` |                            | Files for other fields of the tool, one on each line, such as `subtitles=film.srt` |
-| `together`    | `false`                    | `true` makes one job with all the files, such as one PDF of many pictures          |
-| `each`        | `false`                    | `true` saves every file that a job makes on its own, not as one ZIP                |
-| `again`       | `false`                    | `true` does the same work once more, and it costs again                            |
-| `output-dir`  | `novitora-output`          | The folder for the results. Files of the same name are replaced                    |
-| `base-url`    | `https://api.novitora.com` | The address of the API. The key and the files go there                             |
+| Input               | Default                    |                                                                                      |
+| ------------------- | -------------------------- | ------------------------------------------------------------------------------------ |
+| `api-key`           | needed                     | Your API key, from a secret                                                          |
+| `tool`              | `convert`                  | The tool to run                                                                      |
+| `files`             |                            | Files, patterns, folders or `https://` links, one on each line. `!` takes files away |
+| `to`                |                            | The format to make, such as `pdf`, `webp` or `mp3`. `convert` needs it               |
+| `from`              |                            | The format of the files, when their names do not say it                              |
+| `options`           |                            | Options of the tool: `name=value` on each line, or a JSON object                     |
+| `file-fields`       |                            | Files for other fields of the tool, one on each line, such as `subtitles=film.srt`   |
+| `together`          | `false`                    | `true` makes one job with all the files, such as one PDF of many pictures            |
+| `each`              | `false`                    | `true` saves every file that a job makes on its own, not as one ZIP                  |
+| `again`             | `false`                    | `true` does the same work once more, and it costs again                              |
+| `cache`             | `false`                    | `true` converts only [what has changed](#only-what-has-changed)                      |
+| `if-no-files-found` | `error`                    | When a line of `files` finds nothing: `error`, `warn` or `ignore`                    |
+| `without-key`       | `fail`                     | `skip` keeps a run without a key green, and converts nothing                         |
+| `output-dir`        | `novitora-output`          | The folder for the results. Files of the same name are replaced                      |
+| `base-url`          | `https://api.novitora.com` | The address of the API. The key and the files go there                               |
 
 ## Outputs
 
-| Output  |                                                                                                          |
-| ------- | -------------------------------------------------------------------------------------------------------- |
-| `paths` | The paths of the results from the workspace, one on each line                                            |
-| `json`  | A list: for each job its `inputs`, `job_id`, `status`, `outputs`, `data`, `credits`, `warnings`, `error` |
+| Output      |                                                                              |
+| ----------- | ---------------------------------------------------------------------------- |
+| `paths`     | The paths of the results from the workspace, one on each line                |
+| `json`      | A list with an entry for each job, see below                                 |
+| `json-file` | The path of a file with the same list. A variable holds only 128 KB on Linux |
+
+An entry has the `inputs` of the job, its `job_id`, `status`, `outputs`, `data`, `credits`, `warnings`, `input_bytes`,
+`output_bytes`, `from_record` (true when it came from the cache) and `error`.
 
 Some tools find facts and make no file. They stand in `data`, and only there, because others can read the log:
 
@@ -123,18 +172,21 @@ Some tools find facts and make no file. They stand in `data`, and only there, be
 ## When a file fails
 
 The action works on every file it can, then fails the step, so a broken document never passes in silence. The page of
-the run says which file it was and why. When the key, the credits or an option is wrong, the files that are left are not
-sent.
+the run says which file it was and why, with a red mark at each of the first nine and one that counts the rest. A yellow
+mark tells what you may want to look at in a result, such as a missing font. When the key, the credits or an option is
+wrong, the files that are left are not sent.
 
 A wrong input is told before anything is sent. So is a pattern that finds nothing, also when another one does, because it
-may be misspelt. One pattern can stand for several endings, as `*.{png,jpg}` does. When there may be no files, skip the
-step with `if: hashFiles('docs/**/*.docx') != ''`.
+may be misspelt. One pattern can stand for several endings, as `*.{png,jpg}` does. When there may be no files, set
+`if-no-files-found: warn` or `ignore`.
 
 ## What it costs
 
 Every job takes credits from the account of the key. The same work is not paid twice:
 
-- When you run a workflow again within 24 hours, jobs that are done or running are picked up.
+- When you run a workflow again within 24 hours, jobs that are done or running are picked up. A step waits for a job for
+  two hours at most, and the job goes on.
+- With [`cache: true`](#only-what-has-changed), only files that have changed are converted.
 - When you keep the results in the repository, as with `public/images` above, only files that have changed are made
   again. This holds for 90 days after a file was made.
 
@@ -145,8 +197,9 @@ A link is read anew in each run, so it costs again. So does every file with `aga
 - Keep the key in a secret. The action hides it in the log. It is sent only to the address in `base-url`, whatever other
   steps leave in the environment. An address with `http://` sends the key and the files unencrypted: that is for a test,
   or for your own network.
-- A workflow for a pull request from a fork gets no secrets, so the action cannot run there. That is how GitHub protects
-  your key.
+- A workflow for a pull request from a fork gets no secrets, and one from Dependabot only those that you saved for it. So
+  nothing can be converted there. That is how GitHub protects your key. The step fails and says so, or stays green with
+  `without-key: skip`.
 - Folders and patterns leave out hidden files, `node_modules` and symbolic links, because a pull request can bring a link
   to any file of the runner. A file that you name is taken, also when it is a link.
 - `pull_request_target`, `issue_comment` and `workflow_run` run with your secrets, also for a stranger's pull request.

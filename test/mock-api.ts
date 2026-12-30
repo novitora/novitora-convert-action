@@ -3,8 +3,9 @@
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
 // Usage: node test/mock-api.ts <port-file>
 // A small Novitora on this machine, to try the action without a key or a cost. A result holds the names of what it was
-// made from. A file is damaged when its name begins with `bad`, and split-pdf makes three parts. Run as a program, it
+// made from. A file is damaged when its name begins with `bad`, one with `odd` lacks a font, and split-pdf makes three parts. Run as a program, it
 // writes its port to <port-file> once it listens, and ends with SIGTERM.
+import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -91,8 +92,9 @@ export const startMockApi = async (port = 0) => {
   const results = new Map<string, string>();
   /** Headers that stand beside every answer. */
   const beside: Record<string, string> = {};
-  const run = ({ tool, options, files }: Start, address: string) => {
-    const id = `job_${starts.length}`;
+  const run = ({ tool, key, options, files }: Start, address: string) => {
+    // The same start gives the same job, as the real API does for 24 hours.
+    const id = `job_${createHash("sha256").update(key).digest("hex").slice(0, 32)}`;
     const names = files.map(([, name]) => basename(name));
     const isBad = names.some((name) => name.startsWith("bad"));
     const [first = "result"] = names;
@@ -123,13 +125,16 @@ export const startMockApi = async (port = 0) => {
       tool,
       status: isBad ? "failed" : "succeeded",
       options,
-      inputs: names.map((name) => ({ name })),
+      inputs: names.map((name) => ({ name, size: null })),
+      input_count: names.length,
       outputs,
       output_count: outputs.length,
       download_url: outputs.length > 1 ? zip : (outputs[0]?.url ?? null),
       data: tool === "file-info" ? { format: "pdf", title: "Our secret plan" } : null,
       error: isBad ? { code: "file_damaged", message: "The file is damaged." } : null,
-      warnings: [],
+      warnings: names.some((name) => name.startsWith("odd"))
+        ? [{ code: "font_replaced", message: `The font Gotham is not in ${first}. We used Montserrat.` }]
+        : [],
       credits: isBad ? 0 : 1,
       reference: options.reference ?? null,
     };
