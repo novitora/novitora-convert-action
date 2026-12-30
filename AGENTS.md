@@ -11,6 +11,10 @@ Node.js 24.
   `npm run notices:check`, `npm run release:check`. The tests start the built file, so build after every change in `src/`.
 - `npm run build:check` builds again and fails when `dist/` is not what is committed.
 - `actionlint`, `zizmor --persona=pedantic .` and `shellcheck scripts/*.sh` before a pull request.
+- **CI's `Shared scenarios`** takes the packed package through every scenario of
+  [`novitora-test-server`](https://github.com/novitora/novitora-test-server), at the commit that stands in
+  `.github/workflows/test.yml`. When it is red, the repair belongs here. How to run it yourself: the README there. A newer commit comes
+  in by a pull request that changes nothing else.
 
 ## Rules
 
