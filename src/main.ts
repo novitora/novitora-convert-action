@@ -2,9 +2,9 @@
 // Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
 import { randomUUID } from "node:crypto";
-import { appendFileSync } from "node:fs";
-import { isAbsolute, relative, sep } from "node:path";
-import { EXIT_USAGE, type Result, run } from "novitora";
+import { appendFileSync, lstatSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import { EXIT_FAILED, EXIT_USAGE, type Result, run } from "novitora";
 
 const { env } = process;
 const workspace = env.GITHUB_WORKSPACE || process.cwd();
@@ -62,6 +62,23 @@ console.warn = (text: string): void => tellRunner("warning title=Novitora", with
 /** A line for people. No name of a file in it is a command: those begin a line with `::`, or have `##[` anywhere. */
 const log = (text: string): void => console.log(`novitora: ${text}`.replace(/\p{Cc}/gu, " ").replaceAll("##[", "## ["));
 
+/**
+ * What the command line says, for a workflow. Everybody can read the log of a public repository, so what is in the
+ * account, and what the key may still spend, stay out of it.
+ */
+const inWorkflowWords = (text: string): string =>
+  text
+    .replace(/(At least [\d,]+ credits?\.).*?( That is not enough for all of them\.)?$/s, "$1$2")
+    .replace(/,? and you (only )?have [\d.,]*\d( credits?)?( left)?/g, ", more than you have")
+    .replace(
+      /may use [\d.,]*\d credits? (?:an?|per|each) (\w+) and has (?:[\d.,]*\d|none)( credits?)? left(, and this \w+ needs [\d,]*\d)?/g,
+      "has too little left for the $1",
+    )
+    .replace(/limit of [\d.,]*\d credits? (?:an?|per|each) (\w+)/g, "limit for the $1")
+    .replace("NOVITORA_BASE_URL", "base-url")
+    .replace("--again --overwrite makes", "`again: true` makes")
+    .replace("pass --again.", "set `again` to true.");
+
 const setOutput = (name: string, value: string): void => {
   const end = randomUUID();
   if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, `${name}<<${end}\n${value}\n${end}\n`);
@@ -70,6 +87,76 @@ const setOutput = (name: string, value: string): void => {
 /** As seen from the workspace, and with `/` on Windows too. Links and ids stay as they are. */
 const fromWorkspace = (path: string): string =>
   isAbsolute(path) ? relative(workspace, path).split(sep).join("/") : path;
+
+/** The way from a folder to what lies in it, or undefined for what lies elsewhere. */
+const wayTo = (folder: string, path: string): string | undefined => {
+  const way = relative(folder, path);
+  return way === ".." || way.startsWith(`..${sep}`) || isAbsolute(way) ? undefined : way;
+};
+
+/**
+ * Events that run with the secrets of the repository, though a stranger may have made what is checked out. There a path
+ * of the workspace can be a link of theirs: to a file of the runner, or to the token that `git` keeps in `.git`.
+ */
+const isFromStranger =
+  /^(pull_request_|issue|discussion|commit_comment|workflow_run|deployment|check_|status|fork|gollum|watch)/.test(
+    env.GITHUB_EVENT_NAME ?? "",
+  );
+
+/**
+ * Refuses a path that leads elsewhere than it says. Of a pattern, the folders at its beginning count. `said` is what the
+ * workflow wrote, when the path was found behind it.
+ */
+const checkWay = (name: string, text: string, said = text): void => {
+  if (!isFromStranger) return;
+  const path = resolve(workspace, text);
+  const way = wayTo(workspace, path);
+  // The workflow itself says that it goes elsewhere.
+  if (way === undefined) return;
+  let real = workspace;
+  try {
+    let there = path;
+    while (there !== workspace && !lstatSync(there, { throwIfNoEntry: false })) there = dirname(there);
+    real = realpathSync(there);
+  } catch {
+    real = ""; // a link to nothing, or in a circle
+  }
+  const found = real && wayTo(realpathSync(workspace), real);
+  const isGit = (one: string) => one.split(sep).some((part) => part.toLowerCase() === ".git");
+  if (!real || found === undefined || (isGit(found) && !isGit(wayTo(workspace, resolve(workspace, said)) ?? "")))
+    throw new InputError(
+      `${name}: ${join(text)} is a link that leads out of the workspace, and in this kind of run a stranger can have made it. If it is yours, give the whole path that it leads to.`,
+    );
+};
+
+/** The same for every folder inside one, because a result keeps the folders that its file lies in. */
+const checkInside = (name: string, text: string): void => {
+  const folder = resolve(workspace, text);
+  if (!isFromStranger || wayTo(workspace, folder) === undefined) return;
+  const folders = isFolder(folder) ? [folder] : [];
+  const seen = new Set<string>();
+  for (const one of folders) {
+    // Behind a link that stays in the workspace the next one can wait, or the same folder again.
+    const real = realpathSync(one);
+    if (seen.has(real)) continue;
+    seen.add(real);
+    for (const entry of readdirSync(one, { withFileTypes: true })) {
+      const path = join(one, entry.name);
+      // A link to nothing takes no file, and one to a file is replaced.
+      if (entry.isSymbolicLink() && isFolder(path)) checkWay(name, path, text);
+      else if (!entry.isDirectory()) continue;
+      folders.push(path);
+    }
+  }
+};
+
+const isFolder = (path: string): boolean => {
+  try {
+    return statSync(path).isDirectory();
+  } catch {
+    return false;
+  }
+};
 
 /** The beginning of a long list, and how much more there is. */
 const some = (all: string[], most: number): string[] =>
@@ -106,6 +193,13 @@ const work = async (tool: string, signal: AbortSignal): Promise<{ code: number; 
       `api-key is empty. Give it a secret, such as \${{ secrets.NOVITORA_API_KEY }}. A run for a pull request from a fork or from Dependabot gets no secrets.`,
     );
 
+  const files = linesOf(input("files"));
+  const beside = linesOf(input("file-fields"));
+  checkWay("output-dir", filled("output-dir"));
+  checkInside("output-dir", filled("output-dir"));
+  for (const one of files) checkWay("files", one);
+  for (const one of beside) checkWay("file-fields", one.slice(one.indexOf("=") + 1));
+
   const args = [
     "run",
     "--json",
@@ -117,9 +211,9 @@ const work = async (tool: string, signal: AbortSignal): Promise<{ code: number; 
     ...flag("again"),
   ];
   for (const name of ["to", "from"]) if (input(name)) args.push(`--${name}=${input(name)}`);
-  for (const line of linesOf(input("file-fields"))) args.push(`--file=${line}`);
+  for (const line of beside) args.push(`--file=${line}`);
   // Behind `--` nothing is read as a flag, so the name of a file cannot change what is done.
-  args.push("--", tool, ...linesOf(input("files")));
+  args.push("--", tool, ...files);
   const options = optionsOf(input("options"));
 
   const version = (env.GITHUB_ACTION_REF ?? "").replace(/[^\w.-]/g, "-");
@@ -141,10 +235,7 @@ const work = async (tool: string, signal: AbortSignal): Promise<{ code: number; 
         endsWithWords = false;
       },
       stderr: (text) => {
-        last = text
-          .replace(/^novitora: /, "")
-          .replace("NOVITORA_BASE_URL", "base-url")
-          .trimEnd();
+        last = inWorkflowWords(text.replace(/^novitora: /, "").trimEnd());
         log(last);
         endsWithWords = true;
       },
@@ -163,6 +254,7 @@ const work = async (tool: string, signal: AbortSignal): Promise<{ code: number; 
   for (const one of report) {
     one.inputs = one.inputs.map(fromWorkspace);
     one.outputs = one.outputs.map(fromWorkspace);
+    if (one.error) one.error.message = inWorkflowWords(one.error.message);
   }
   return { code, report, last };
 };
@@ -173,8 +265,10 @@ for (const signal of ["SIGINT", "SIGTERM"] as const) process.once(signal, () => 
 
 const tool = input("tool") || "convert";
 const { code, report, last } = await work(tool, stop.signal).catch((error: unknown) => {
-  if (!(error instanceof InputError)) throw error;
-  return { code: EXIT_USAGE, report: [], last: error.message };
+  if (error instanceof InputError) return { code: EXIT_USAGE, report: [], last: error.message };
+  // Nobody expected it, so nobody knows what stands in it. Thrown on, it would reach the log as it is.
+  log(inWorkflowWords(String(error instanceof Error ? error.stack : error)));
+  return { code: EXIT_FAILED, report: [], last: inWorkflowWords(String(error)) };
 });
 setOutput("paths", report.flatMap(({ outputs }) => outputs).join("\n"));
 setOutput("json", JSON.stringify(report));

@@ -148,7 +148,11 @@ A link is read anew in each run, so it costs again. So does every file with `aga
 - A workflow for a pull request from a fork gets no secrets, so the action cannot run there. That is how GitHub protects
   your key.
 - Folders and patterns leave out hidden files, `node_modules` and symbolic links, because a pull request can bring a link
-  to any file of the runner. A file that you name is always taken.
+  to any file of the runner. A file that you name is taken, also when it is a link.
+- `pull_request_target`, `issue_comment` and `workflow_run` run with your secrets, also for a stranger's pull request.
+  When such a workflow checks out that pull request, everything in it is theirs. There the action follows no link that
+  leads out of the workspace, also not for a file that you name or for `output-dir`. Give no text of theirs, such as a
+  title or a branch, to `options` or `files`: a line of it could be `webhook_url=` or a file that you did not mean.
 - The action installs nothing while it runs. All its code is in this repository, in `dist/index.mjs`, together with the
   [`novitora`](https://github.com/novitora/novitora-cli) command that it is built on, and our checks build that file
   again and compare. So a commit pins all of it: `novitora/novitora-convert-action@<full commit SHA>`.

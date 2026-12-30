@@ -2,7 +2,7 @@
 // Copyright (c) 2026 Uptraff Ltd (Novitora). Licensed under the MIT License (see LICENSE).
 // MIT applies to this client software and its associated documentation only; the Novitora service, API, and brand remain proprietary to Uptraff Ltd (https://novitora.com/terms).
 import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readdir, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -241,6 +241,19 @@ describe("a run that fails", () => {
   });
 });
 
+it("tells nobody what is in the account", async () => {
+  const names = ["a.docx", "bad.docx", "empty.docx", "capped.docx", "hour.docx", "one.docx", "low.docx"];
+  await put(...names);
+  for (const files of [...names, "*.docx"]) {
+    const { log, summary } = await act({ files, to: "pdf" });
+    expect(log + summary).not.toMatch(/12.?345|\b(723|800|77)\b|You have|may spend/);
+  }
+  expect((await act({ files: "empty.docx", to: "pdf" })).summary).toContain(
+    "This job needs 2 credits, more than you have.",
+  );
+  expect((await act({ files: "capped.docx", to: "pdf" })).log).toContain("This key has too little left for the day.");
+});
+
 describe("words from outside", () => {
   it("sends the key to no address that another step left in the environment", async () => {
     await put("a.docx");
@@ -289,6 +302,109 @@ describe("words from outside", () => {
     expect(summary).toContain("&#60;img src=x&#62;|`f`.docx");
     expect(summary).not.toContain("<img");
     expect(log + summary).not.toContain("\u001b");
+  });
+
+  it.skipIf(isWindows)("follows no link out of the workspace when somebody else can have brought it", async () => {
+    await put("a.docx", "sub/b.docx", ".git/config");
+    await writeFile(join(folder, "own.docx"), "PRIVATE");
+    await symlink(join(folder, "own.docx"), join(workspace, "link.docx"));
+    await symlink(folder, join(workspace, "out"));
+    await symlink(".git/config", join(workspace, "config.docx"));
+    await symlink(join(folder, "nothing"), join(workspace, "gone"));
+    await symlink("sub", join(workspace, "inside"));
+    const stranger = { GITHUB_EVENT_NAME: "pull_request_target" };
+    const refused: Record<string, string>[] = [
+      { files: "link.docx" },
+      { files: "a.docx\nout/own.docx" },
+      { files: "out/*.docx" },
+      { files: "out" },
+      { files: "./sub/../config.docx" },
+      { files: "a.docx", "output-dir": "out" },
+      { files: "a.docx", "output-dir": "out/new" },
+      { files: "a.docx", "output-dir": "gone" },
+      { files: "a.docx", "file-fields": "subtitles=link.docx" },
+      { files: join(workspace, "link.docx") },
+      { files: "a.docx", "output-dir": join(workspace, "out") },
+      { files: "a.docx", "output-dir": `${workspace}/sub/../out/new` },
+    ];
+    for (const inputs of refused) {
+      const { exit, log } = await act({ to: "pdf", ...inputs }, stranger);
+      expect({ inputs, exit, isTold: log.includes("leads out of the workspace") }).toEqual({
+        inputs,
+        exit: 2,
+        isTold: true,
+      });
+    }
+    expect(api.starts).toEqual([]);
+    expect((await readdir(folder)).sort()).toEqual(["output", "own.docx", "summary", "workspace"]);
+    // A folder inside the one for the results, where the result of `docs/sub/b.docx` would go.
+    await put("docs/hooks/b.docx", "results/a.txt", "good/sub/a.txt");
+    await symlink(folder, join(workspace, "results", "hooks"));
+    await symlink("sub", join(workspace, "good", "same"));
+    await symlink(join(folder, "nothing"), join(workspace, "good", "gone"));
+    const inside = await act({ to: "pdf", files: "docs", "output-dir": "results" }, stranger);
+    expect([inside.exit, inside.log.includes("leads out of the workspace")]).toEqual([2, true]);
+    // In two steps: the first link stays in the workspace, and there the next one waits.
+    await put("docs/one/two/b.docx", "helper/a.txt", "steps/a.txt");
+    await symlink("../helper", join(workspace, "steps", "one"));
+    await symlink("..", join(workspace, "helper", "round"));
+    expect((await act({ to: "pdf", files: "docs", "output-dir": "steps" }, stranger)).exit).toBe(2);
+    await rm(join(workspace, "out"));
+    await rm(join(workspace, "results", "hooks"));
+    expect((await act({ to: "pdf", files: "docs", "output-dir": "steps" }, stranger)).exit).toBe(0);
+    await rm(join(workspace, "helper", "two"), { recursive: true });
+    await symlink(folder, join(workspace, "helper", "two"));
+    api.starts.length = 0;
+    const steps = await act({ to: "pdf", files: "docs", "output-dir": "steps" }, stranger);
+    expect([steps.exit, steps.log.includes("leads out of the workspace")]).toEqual([2, true]);
+    await symlink(folder, join(workspace, "out"));
+    // Patterns go through no link, however the folder is written.
+    for (const files of ["{out,x}/own.docx", "ou?/own.docx", "@(out)/own.docx", "[o]ut/own.docx", "**/own.docx"]) {
+      const { exit } = await act({ to: "pdf", files }, stranger);
+      expect({ files, exit }).toEqual({ files, exit: 2 });
+    }
+    for (const GITHUB_EVENT_NAME of ["issue_comment", "workflow_run", "deployment_status", "check_suite", "status"])
+      expect((await act({ to: "pdf", files: "link.docx" }, { GITHUB_EVENT_NAME })).exit).toBe(2);
+    expect(api.starts).toEqual([]);
+    // A link inside the workspace, a path that says itself where it leads, and any link in a run that is your own.
+    const own = { files: `inside/b.docx\n${join(folder, "own.docx")}`, to: "pdf" };
+    expect((await act(own, stranger)).exit).toBe(0);
+    expect((await act({ files: "docs", to: "pdf", "output-dir": "good" }, stranger)).exit).toBe(0);
+    expect((await act({ files: "link.docx", to: "pdf" }, { GITHUB_EVENT_NAME: "push" })).exit).toBe(0);
+  });
+
+  it.skipIf(isWindows)("sends no file that a link of somebody else stands for in a folder or a pattern", async () => {
+    await put("docs/a.docx", "results/a.txt", ".git/config", "docs/.git/b.docx");
+    await writeFile(join(folder, "own.docx"), "PRIVATE");
+    await symlink(join(folder, "own.docx"), join(workspace, "docs", "link.docx"));
+    await symlink(folder, join(workspace, "docs", "sub"));
+    await symlink(join(folder, "own.docx"), join(workspace, "top.docx"));
+    await put("b.docx");
+    for (const GITHUB_EVENT_NAME of ["pull_request_target", "push"])
+      for (const files of ["docs", "docs/*.docx", "docs/**/*.docx", "*.docx", "**/*.docx"]) {
+        await act({ files, to: "pdf", again: "true" }, { GITHUB_EVENT_NAME });
+        const sent = api.starts.splice(0).flatMap((start) => start.files.map(([, name]) => name));
+        expect({ files, sent: sent.filter((name) => /own|link|top/.test(name)) }).toEqual({ files, sent: [] });
+        expect(sent.length).toBeGreaterThan(0);
+      }
+    // What nobody expected, here a folder that cannot be opened, is told in one line, whatever its name.
+    await put("locked/x\n::stop-commands::y/a.txt");
+    await chmod(join(workspace, "locked", "x\n::stop-commands::y"), 0);
+    const locked = await act(
+      { files: "docs/a.docx", to: "pdf", "output-dir": "locked" },
+      { GITHUB_EVENT_NAME: "pull_request_target" },
+    );
+    await chmod(join(workspace, "locked", "x\n::stop-commands::y"), 0o700);
+    expect(locked.exit).toBe(1);
+    expect(locked.log).toContain("::error title=Novitora::Error: EACCES");
+    expect(locked.log).not.toMatch(/^::stop/m);
+    // The name of the link says `.git`, and nobody but the link does.
+    await symlink("../.git", join(workspace, "results", ".git"));
+    const stranger = { GITHUB_EVENT_NAME: "pull_request_target" };
+    expect((await act({ files: "docs/a.docx", to: "pdf", "output-dir": "results" }, stranger)).exit).toBe(2);
+    for (const GITHUB_EVENT_NAME of ["commit_comment", "fork", "gollum", "watch"])
+      expect((await act({ files: "top.docx", to: "pdf" }, { GITHUB_EVENT_NAME })).exit).toBe(2);
+    expect(api.starts).toEqual([]);
   });
 
   it("keeps the summary short enough for GitHub", async () => {
