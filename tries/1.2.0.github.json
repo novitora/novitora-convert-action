@@ -1,0 +1,15 @@
+{
+  "kind": "try",
+  "package": "novitora/novitora-convert-action",
+  "version": "1.2.0",
+  "source": "github",
+  "files": {
+    "action.yml": "sha512-FwpzZEaoOC5yYvIZ+ygZgyXLxMqjjTTDaYqBmtgblBxV+LGitK3H/f4gnEPV4WcAiSUta5CxO8+5EZ4i1XRb3A==",
+    "dist/index.mjs": "sha512-aeNY/kh/sz2S4fdsKG5Ct0TIhZIGangUZXg5eSz9spsDHLtOdoZ25H5AuMEXmccWLKOWcY2qFaW9OE2Nz1itIg=="
+  },
+  "result": "green",
+  "says": "",
+  "started_at": "2026-12-30T08:41:48Z",
+  "seconds": 45,
+  "key": "novitora-2026-1"
+}
