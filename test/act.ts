@@ -63,6 +63,7 @@ export const act = async (inputs: Record<string, string>, more: Record<string, s
     RUNNER_TEMP: join(folder, "temp"),
     GITHUB_WORKSPACE: workspace,
     GITHUB_ACTION_REF: "v1",
+    NOVITORA_TELEMETRY: undefined, // whoever runs the tests may have set it
     ...more,
   };
   for (const [name, value] of Object.entries(given)) env[`INPUT_${name.toUpperCase()}`] = value;

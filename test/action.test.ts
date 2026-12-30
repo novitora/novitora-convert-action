@@ -30,6 +30,20 @@ describe("a run that works", () => {
     expect(api.starts[0]?.userAgent).toMatch(/^novitora-action\/v1 novitora-cli\/\S+ novitora-node\//);
   });
 
+  it("says how the calls before ended, unless NOVITORA_TELEMETRY switches it off", async () => {
+    // More files than are sent at the same time.
+    const names = Array.from({ length: 20 }, (_, place) => `docs/${place}.docx`);
+    await put(...names);
+    await act({ files: "docs/", to: "pdf" });
+    const told = () => api.starts.map((start) => start.told).join("");
+    expect(told()).toContain("start;end=ok;ms=");
+    expect(told()).not.toMatch(/docx|pdf|nvt/);
+    api.starts.length = 0;
+    await act({ files: "docs/", to: "pdf", again: "true" }, { NOVITORA_TELEMETRY: "0" });
+    expect(api.starts).toHaveLength(20);
+    expect(told()).toBe("");
+  });
+
   it("replaces what lies in the folder for the results", async () => {
     await put("a.docx", "public/a.pdf");
     expect((await act({ files: "a.docx", to: "pdf", "output-dir": "public" })).paths).toEqual(["public/a.pdf"]);

@@ -10,6 +10,12 @@ import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { build } from "esbuild";
 
+const sdkFetch = "node_modules/@novitora/sdk/dist/esm/node-fetch.js";
+if (!existsSync(sdkFetch))
+  throw new Error(
+    `build: ${sdkFetch} is missing; npm may have nested @novitora/sdk under node_modules/novitora (update src/github-cache.ts)`,
+  );
+
 const header = readFileSync("src/main.ts", "utf8").split("\n").slice(0, 3).join("\n");
 const { metafile } = await build({
   entryPoints: ["src/main.ts"],

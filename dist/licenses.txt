@@ -1,4 +1,4 @@
-novitora 1.5.3 (MIT)
+@novitora/sdk 1.9.0 (MIT)
 
 MIT License
 
@@ -24,7 +24,7 @@ SOFTWARE.
 
 --------------------------------------------------------------------------------
 
-@novitora/sdk 1.7.9 (MIT)
+novitora 1.7.0 (MIT)
 
 MIT License
 

@@ -22,6 +22,8 @@ Node.js 24.
 - **Inputs are data:** each one is joined to its flag with `=`, and the tool and the files stand behind `--`. No input
   can become a flag. Never start a shell.
 - **The key goes only to the input `base-url`,** never to an address from the environment: a step before can have set one.
+- **What a request tells** stands in the README, word for word. The command makes it, and `NOVITORA_TELEMETRY=0` in the
+  environment of the step switches off how the calls before ended. Nothing is sent only for that.
 - **The key is hidden first of all,** and no message quotes an option: it can be a password.
 - **The log and the summary are read by others:** what a tool finds (`data`) goes only into the output `json`, and what the
   account has stands nowhere.

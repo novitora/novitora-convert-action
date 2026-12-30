@@ -207,11 +207,12 @@ const work = async (tool: string, signal: AbortSignal): Promise<Outcome> => {
   let isNothing = false;
   const code = await run(args, {
     cwd: workspace,
-    // Nothing else of the environment: a step before this one can have set an address there, which would get the key.
+    // Little else of the environment: a step before this one can have set an address there, which would get the key.
     env: {
       NOVITORA_API_KEY: apiKey,
       NOVITORA_BASE_URL: baseUrl,
       NOVITORA_USER_AGENT: version ? `novitora-action/${version}` : "novitora-action",
+      NOVITORA_TELEMETRY: env.NOVITORA_TELEMETRY,
     },
     signal,
     ...(kept ? { restore: kept.restore } : {}),

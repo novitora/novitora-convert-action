@@ -18,6 +18,8 @@ export interface Start {
   tool: string;
   key: string;
   userAgent: string;
+  /** What it says about the calls before it. */
+  told: string;
   options: Record<string, string>;
   /** Behind its field, the name of a file or a link. */
   files: [field: string, name: string][];
@@ -189,6 +191,7 @@ export const startMockApi = async (port = 0) => {
       tool,
       key: String(headers["idempotency-key"]),
       userAgent: headers["user-agent"] ?? "",
+      told: String(headers["novitora-last-call"] ?? ""),
       options: {},
       files: [],
     };

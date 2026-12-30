@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { open } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 // By its path, because the library does not offer it by name: it goes through the proxy of a company, as all else here.
-import { nodeFetch } from "../node_modules/novitora/node_modules/@novitora/sdk/dist/esm/node-fetch.js";
+import { nodeFetch } from "../node_modules/@novitora/sdk/dist/esm/node-fetch.js";
 import { env, reasonOf } from "./runner.js";
 
 // GitHub's cache of a repository, with the calls that GitHub's own package `@actions/cache` makes. That package would

@@ -212,6 +212,23 @@ A link is read anew in each run, so it costs again. So does every file with `aga
 
 It runs on Linux, macOS and Windows. A runner of your own has to be version 2.327.1 or later.
 
+## What a request tells us
+
+The action calls Novitora only while the step runs. With a request it says:
+
+- **Who asks:** the action, the command and the library in it and their versions, the version of Node.js, the system and
+  the processor, as in
+  `User-Agent: novitora-action/v1 novitora-cli/1.7.0 novitora-node/1.9.0 (Node.js/24.4.0; linux x64)`, and from the
+  second try on which one it is, in `Novitora-Attempt`.
+- **How the calls before it ended, in the same step:** for a start, an upload, a wait or a download, and for any other
+  call without an answer, whether it went well, was refused, ran out of time, broke off, came damaged or was stopped,
+  after how many milliseconds, and the id of our answer. It stands in one header:
+  `Novitora-Last-Call: start;end=ok;ms=412;id=req_5tK2vN8qLwYb, download;end=broken;ms=5310`.
+
+So we see when a version fails for its users, also where the request did not reach us. No file name, address, text, key,
+repository or workflow is in it. It goes to the API alone, not to the addresses of uploads and results. To switch the
+second part off, give the step `env: { NOVITORA_TELEMETRY: 0 }`.
+
 ## Versions
 
 `@v1` follows the latest 1.x release. What breaks a workflow gets a new first number.
