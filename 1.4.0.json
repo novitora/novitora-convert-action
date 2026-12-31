@@ -1,0 +1,25 @@
+{
+  "repository": "novitora-convert-action",
+  "package": "novitora/novitora-convert-action",
+  "version": "1.4.0",
+  "commit": "4319237ef45a806a75f7bea38e7774f2d59681fa",
+  "files": {
+    "action.yml": "sha512-FwpzZEaoOC5yYvIZ+ygZgyXLxMqjjTTDaYqBmtgblBxV+LGitK3H/f4gnEPV4WcAiSUta5CxO8+5EZ4i1XRb3A==",
+    "dist/index.mjs": "sha512-6Lhx4A8LxUBHDe9ujaz8XXox6YpVvCwRBI7Or1vTR4livCTCAsPJ2763i37xgkbTiOb/+0Qm+dK4K7cSfBsaVw=="
+  },
+  "pull_requests": {
+    "19": "The packed file goes through every shared scenario",
+    "21": "The built Action is tried in every place we name",
+    "22": "Links to how we test, and says clearly which versions get fixes",
+    "23": "Takes version 1.8.0 of our command line"
+  },
+  "new_packages": [],
+  "changed_workflows": [
+    ".github/workflows/actions.lock",
+    ".github/workflows/everywhere.yml",
+    ".github/workflows/release.yml",
+    ".github/workflows/test.yml"
+  ],
+  "signed_at": "2026-12-31T00:32:20Z",
+  "key": "novitora-2026-1"
+}
