@@ -1,0 +1,17 @@
+{
+  "repository": "novitora-convert-action",
+  "package": "novitora/novitora-convert-action",
+  "version": "1.5.0",
+  "commit": "233f26acc815451daeff475e32451ee6c63d5d4c",
+  "files": {
+    "action.yml": "sha512-FwpzZEaoOC5yYvIZ+ygZgyXLxMqjjTTDaYqBmtgblBxV+LGitK3H/f4gnEPV4WcAiSUta5CxO8+5EZ4i1XRb3A==",
+    "dist/index.mjs": "sha512-Hpv2GJ8sH3/x9umgXgsTu8h7fS3a/qhW+/mwbCklWs47Cr0ToPIJ34GPRvkOO61A1pNVPUeM5qjWzXG85rEu2A=="
+  },
+  "pull_requests": {
+    "24": "update the command line to 1.9.0 with file checksum verification"
+  },
+  "new_packages": [],
+  "changed_workflows": [],
+  "signed_at": "2026-12-31T02:02:34Z",
+  "key": "novitora-2026-1"
+}
