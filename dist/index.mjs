@@ -15,11 +15,195 @@ import { dirname as dirname5, extname as extname4, resolve as resolve6 } from "n
 // node_modules/@novitora/sdk/dist/esm/node.js
 import { randomBytes } from "node:crypto";
 import * as fs from "node:fs";
-import { access, chmod, constants, mkdir, open, rename, rm, stat } from "node:fs/promises";
+import { access, chmod, constants as constants2, mkdir, open, rename, rm, stat } from "node:fs/promises";
 import { basename, dirname, join, resolve, sep } from "node:path";
 import { Readable as Readable2 } from "node:stream";
 import { pipeline as pipeline2 } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
+
+// node_modules/@novitora/sdk/dist/esm/runtime.js
+var runtime = {
+  fetch: typeof fetch === "function" ? (url, init) => fetch(url, init) : void 0,
+  reason: (cause) => cause instanceof Error && cause.message ? `: ${cause.message}` : "."
+};
+var agent = () => globalThis.navigator?.userAgent ?? "";
+var inDeno = () => /^Deno\//.test(agent());
+var inWebPage = () => {
+  const scope = globalThis;
+  if (scope.window !== void 0 && scope.document !== void 0)
+    return true;
+  return typeof scope.WorkerGlobalScope === "function" && /^Mozilla\//.test(agent());
+};
+var canWaitForOthers = () => /^(Node\.js|Bun|Deno|Mozilla)\b/.test(agent());
+var surroundings = () => {
+  const { process: process3 } = globalThis;
+  const name = agent().replace(/[();]/g, "") || "unknown";
+  const node = process3?.versions?.node;
+  const runtime2 = node && /^(Node\.js|unknown)/.test(name) ? `Node.js/${node}` : name;
+  return [runtime2, [process3?.platform, process3?.arch].filter(Boolean).join(" ")].filter(Boolean).join("; ");
+};
+var env = (name) => {
+  try {
+    const value = globalThis.process?.env?.[name];
+    return value?.trim() || void 0;
+  } catch {
+    return void 0;
+  }
+};
+
+// node_modules/@novitora/sdk/dist/esm/checksum.js
+var REPR_DIGEST = /(?:^|,)\s*sha-256=:([A-Za-z0-9+/]{43}=):\s*(?:;[^,]*)?(?=,|$)/;
+var constants;
+var shaConstants = () => {
+  if (constants)
+    return constants;
+  const h = new Int32Array(8);
+  const k = new Int32Array(64);
+  for (let n = 2, count2 = 0; count2 < 64; n++) {
+    let prime = true;
+    for (let d = 2; d * d <= n; d++) {
+      if (n % d === 0) {
+        prime = false;
+        break;
+      }
+    }
+    if (!prime)
+      continue;
+    if (count2 < 8)
+      h[count2] = Math.sqrt(n) % 1 * 4294967296 | 0;
+    k[count2++] = Math.cbrt(n) % 1 * 4294967296 | 0;
+  }
+  constants = { h, k };
+  return constants;
+};
+var rotr = (value, bits) => value >>> bits | value << 32 - bits;
+var jsSha256 = () => {
+  const { h: init, k } = shaConstants();
+  const state = new Int32Array(init);
+  const buf = new Uint8Array(64);
+  const w = new Int32Array(64);
+  let pos = 0;
+  let len = 0;
+  const compress = (bytes3, at2) => {
+    for (let i = 0; i < 16; i++) {
+      const o = at2 + i * 4;
+      w[i] = bytes3[o] << 24 | bytes3[o + 1] << 16 | bytes3[o + 2] << 8 | bytes3[o + 3];
+    }
+    for (let i = 16; i < 64; i++) {
+      const a2 = w[i - 15];
+      const b2 = w[i - 2];
+      w[i] = w[i - 16] + (rotr(a2, 7) ^ rotr(a2, 18) ^ a2 >>> 3) + w[i - 7] + (rotr(b2, 17) ^ rotr(b2, 19) ^ b2 >>> 10) | 0;
+    }
+    let [a, b, c, d, e, f, g, h] = state;
+    for (let i = 0; i < 64; i++) {
+      const t1 = h + (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) + (e & f ^ ~e & g) + k[i] + w[i] | 0;
+      const t2 = (rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) + (a & b ^ a & c ^ b & c) | 0;
+      h = g;
+      g = f;
+      f = e;
+      e = d + t1 | 0;
+      d = c;
+      c = b;
+      b = a;
+      a = t1 + t2 | 0;
+    }
+    const next = [a, b, c, d, e, f, g, h];
+    for (let i = 0; i < 8; i++)
+      state[i] = state[i] + next[i] | 0;
+  };
+  return {
+    update(chunk) {
+      len += chunk.length;
+      let i = 0;
+      if (pos > 0) {
+        const take = Math.min(64 - pos, chunk.length);
+        buf.set(chunk.subarray(0, take), pos);
+        pos += take;
+        i += take;
+        if (pos === 64) {
+          compress(buf, 0);
+          pos = 0;
+        }
+      }
+      while (i + 64 <= chunk.length) {
+        compress(chunk, i);
+        i += 64;
+      }
+      if (i < chunk.length) {
+        buf.set(chunk.subarray(i), pos);
+        pos += chunk.length - i;
+      }
+    },
+    digest() {
+      buf[pos++] = 128;
+      if (pos > 56) {
+        buf.fill(0, pos);
+        compress(buf, 0);
+        pos = 0;
+      }
+      buf.fill(0, pos, 56);
+      const view = new DataView(buf.buffer);
+      view.setUint32(56, Math.floor(len / 536870912), false);
+      view.setUint32(60, len << 3 >>> 0, false);
+      compress(buf, 0);
+      const out = new Uint8Array(32);
+      const outView = new DataView(out.buffer);
+      for (let i = 0; i < 8; i++)
+        outView.setUint32(i * 4, state[i], false);
+      return out;
+    }
+  };
+};
+var createHasher = () => runtime.hasher ? runtime.hasher() : jsSha256();
+var hexOf = (bytes3) => Array.from(bytes3, (byte) => byte.toString(16).padStart(2, "0")).join("");
+var hexSha256 = (value) => typeof value === "string" ? value.trim().toLowerCase() || null : null;
+var contentDigest = (digest) => `sha-256=:${btoa(String.fromCharCode(...digest))}:`;
+var reprDigest = (header) => {
+  const found = header ? REPR_DIGEST.exec(header) : null;
+  if (!found)
+    return null;
+  try {
+    const raw = atob(found[1]);
+    if (raw.length !== 32 || btoa(raw) !== found[1])
+      return null;
+    return hexOf(Uint8Array.from(raw, (ch) => ch.charCodeAt(0)));
+  } catch {
+    return null;
+  }
+};
+var sha256OfBlob = async (blob) => {
+  const hasher = createHasher();
+  const reader = blob.stream().getReader();
+  try {
+    for (; ; ) {
+      const { done, value } = await reader.read();
+      if (done)
+        break;
+      hasher.update(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  return hasher.digest();
+};
+var partsSha256 = (digests) => {
+  const hasher = createHasher();
+  for (const digest of digests)
+    hasher.update(digest);
+  return hexOf(hasher.digest());
+};
+var hasChecksum = (uploaded) => hexSha256(uploaded.sha256) !== null || hexSha256(uploaded.sha256_parts) !== null;
+var matchesFile = (uploaded, whole, parts, size) => {
+  const serverSha = hexSha256(uploaded.sha256);
+  const serverParts = hexSha256(uploaded.sha256_parts);
+  if (serverSha !== null && whole !== null)
+    return serverSha === hexOf(whole);
+  if (serverParts !== null && parts !== null)
+    return serverParts === partsSha256(parts);
+  if (size !== void 0 && typeof uploaded.size === "number")
+    return uploaded.size === size;
+  return true;
+};
 
 // node_modules/@novitora/sdk/dist/esm/clean.js
 var UNSEEN = /[\p{Cc}\p{Zl}\p{Zp}\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu;
@@ -320,38 +504,8 @@ var checkNames = (options, known) => {
   }
 };
 
-// node_modules/@novitora/sdk/dist/esm/runtime.js
-var runtime = {
-  fetch: typeof fetch === "function" ? (url, init) => fetch(url, init) : void 0,
-  reason: (cause) => cause instanceof Error && cause.message ? `: ${cause.message}` : "."
-};
-var agent = () => globalThis.navigator?.userAgent ?? "";
-var inDeno = () => /^Deno\//.test(agent());
-var inWebPage = () => {
-  const scope = globalThis;
-  if (scope.window !== void 0 && scope.document !== void 0)
-    return true;
-  return typeof scope.WorkerGlobalScope === "function" && /^Mozilla\//.test(agent());
-};
-var canWaitForOthers = () => /^(Node\.js|Bun|Deno|Mozilla)\b/.test(agent());
-var surroundings = () => {
-  const { process: process3 } = globalThis;
-  const name = agent().replace(/[();]/g, "") || "unknown";
-  const node = process3?.versions?.node;
-  const runtime2 = node && /^(Node\.js|unknown)/.test(name) ? `Node.js/${node}` : name;
-  return [runtime2, [process3?.platform, process3?.arch].filter(Boolean).join(" ")].filter(Boolean).join("; ");
-};
-var env = (name) => {
-  try {
-    const value = globalThis.process?.env?.[name];
-    return value?.trim() || void 0;
-  } catch {
-    return void 0;
-  }
-};
-
 // node_modules/@novitora/sdk/dist/esm/version.js
-var VERSION = "1.10.0";
+var VERSION = "1.11.0";
 
 // node_modules/@novitora/sdk/dist/esm/watch.js
 var WORK = /* @__PURE__ */ Symbol("novitora.work");
@@ -737,9 +891,10 @@ var Transport = class {
         const answer = await this.readAnswer(response).catch(() => void 0);
         if (response.status === 404 && call2.method === "DELETE" && mayBeDone)
           return void 0;
+        const error = APIError.from(response.status, answer, response.headers);
         mayBeDone ||= isBroken(response.status);
         const isRefused2 = didNothing(response.status);
-        const again2 = isRefused2 || isBroken(response.status) && always;
+        const again2 = isRefused2 || (isBroken(response.status) || response.status === 409 && error.retryable) && always;
         if (isRefused2 && call2.patient && tries > 1 && retryAfterSeconds(response.headers) !== void 0) {
           const next = pauseBefore(tried, response.headers, true);
           if (performance.now() - began + next < PATIENCE_MS) {
@@ -748,7 +903,6 @@ var Transport = class {
           }
         } else if (tried < tries && again2)
           pause = pauseBefore(tried, response.headers);
-        const error = APIError.from(response.status, answer, response.headers);
         if (pause === void 0)
           throw error;
         watch.again(error, pause);
@@ -828,6 +982,343 @@ var repeatKeyOf = ({ idempotencyKey: key }) => {
 var uploadKey = async (key, field, place) => {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify([key, field, place])));
   return `sdk-${Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("")}`;
+};
+
+// node_modules/@novitora/sdk/dist/esm/download.js
+var restartable = /* @__PURE__ */ new WeakSet();
+var MANAGE = /* @__PURE__ */ Symbol.for("novitora.download.manage");
+var SILENCE_MS = 6e4;
+var PROGRESS = 64 * 1024;
+var nameIn = (header) => {
+  const encoded = header?.match(/filename\*\s*=\s*utf-8''([^;]+)/i)?.[1];
+  if (encoded) {
+    try {
+      return decodeURIComponent(encoded.trim());
+    } catch {
+    }
+  }
+  return header?.match(/filename\s*=\s*"([^"]*)"/i)?.[1] ?? header?.match(/filename\s*=\s*([^;"]+)/i)?.[1]?.trim();
+};
+var ZIP_END = 20 + 22 + 65535;
+var isWholeZip = (end, length) => {
+  const view = new DataView(end.buffer, end.byteOffset, end.length);
+  for (let at2 = end.length - 22; at2 >= 0; at2--) {
+    if (view.getUint32(at2, true) !== 101010256 || at2 + 22 + view.getUint16(at2 + 20, true) !== end.length)
+      continue;
+    const place = length - end.length + at2;
+    if (view.getUint32(at2 + 12, true) + view.getUint32(at2 + 16, true) === place)
+      return true;
+    if (at2 < 20 || view.getUint32(at2 - 20, true) !== 117853008)
+      continue;
+    if (Number(view.getBigUint64(at2 - 12, true)) === place - 76)
+      return true;
+  }
+  return false;
+};
+var readWhole = async (first, read2) => {
+  const manager = first[MANAGE];
+  if (!manager || first.stream.locked)
+    return read2(first);
+  manager.claim();
+  for (let current = first; ; ) {
+    try {
+      return await read2(current);
+    } catch (error) {
+      await current.stream.cancel().catch(() => {
+      });
+      const next = await manager.retry(error).catch((retryError) => {
+        throw manager.finish(retryError);
+      });
+      if (next) {
+        current = next;
+        continue;
+      }
+      throw manager.finish(error);
+    }
+  }
+};
+var Download = class {
+  name;
+  size;
+  contentType;
+  stream;
+  isZip;
+  constructor(name, size, contentType, stream, isZip = false) {
+    this.name = name;
+    this.size = size;
+    this.contentType = contentType;
+    this.stream = stream;
+    this.isZip = isZip;
+  }
+  async blob() {
+    return readWhole(this, (current) => new Response(current.stream, { headers: { "content-type": current.contentType ?? "" } }).blob());
+  }
+  async bytes() {
+    return readWhole(this, async (current) => new Uint8Array(await new Response(current.stream).arrayBuffer()));
+  }
+  async text() {
+    return readWhole(this, (current) => new Response(current.stream).text());
+  }
+};
+var placeOf = async (client, source, options, origin) => {
+  if (typeof source !== "string" && typeof source?.id !== "string")
+    throw new NovitoraError("download() takes a job, a batch or a file, or the id of one.");
+  const id = typeof source === "string" ? source : source.id;
+  const kind = id.startsWith("job_") ? "jobs" : id.startsWith("batch_") ? "batches" : "files";
+  const isRead = typeof source !== "string" && (kind === "files" || "status" in source);
+  const thing = isRead ? source : await client.json({ method: "GET", path: `/v1/${kind}/${segment(id)}`, isStep: true }, options);
+  origin.thing = thing;
+  if ("counts" in thing) {
+    const batch = thing;
+    const call3 = batch.download_url ? { method: "GET", path: client.link(batch.download_url), auth: false } : { method: "GET", path: `/v1/batches/${segment(batch.id)}/content` };
+    return { call: call3, file: void 0 };
+  }
+  const isJob = "outputs" in thing;
+  if (isJob) {
+    const job = thing;
+    if (job.status === "succeeded" && job.output_count === 0) {
+      throw new NovitoraError(`The job ${job.id} made no file. What it found is in \`data\`.`);
+    }
+    const results = job.outputs.filter((file3) => file3.label === null);
+    const call3 = job.download_url ? { method: "GET", path: client.link(job.download_url), auth: false } : { method: "GET", path: `/v1/jobs/${segment(job.id)}/content` };
+    return { call: call3, file: results.length === 1 ? results[0] : void 0 };
+  }
+  const file2 = thing;
+  const call2 = file2.url ? { method: "GET", path: client.link(file2.url), auth: false } : { method: "GET", path: `/v1/files/${segment(file2.id)}/content` };
+  return { call: call2, file: file2 };
+};
+var notTheResult = (why) => new NovitoraError(`This is not the result: ${why}.`);
+var about = ({ thing, watch }, error) => {
+  watch?.end(error);
+  const kind = /^(job|batch)_/.exec(thing?.id)?.[1];
+  if (kind && error instanceof NovitoraError && !error[kind])
+    Object.defineProperty(error, kind, { value: thing, enumerable: false });
+  return error;
+};
+var download = async (client, source, options) => {
+  const origin = { thing: typeof source === "string" ? { id: source } : source };
+  const end = client.calls.begin("download");
+  try {
+    return await begin(client, source, options, origin, end);
+  } catch (error) {
+    end(error);
+    throw about(origin, error);
+  }
+};
+var begin = async (client, source, options, origin, end) => {
+  const { call: call2, file: file2 } = await placeOf(client, source, options, origin);
+  const watch = new Watch(options);
+  origin.watch = watch;
+  const plain3 = { ...call2, watch, isStep: true, headers: { "accept-encoding": "identity" } };
+  const maxFull = client.repeats(options) ? TRIES : 1;
+  let fullTries = 1;
+  let managed = false;
+  const manager = {
+    claim() {
+      managed = true;
+    },
+    async retry(error) {
+      if (typeof error !== "object" || error === null || !restartable.has(error) || fullTries >= maxFull) {
+        return void 0;
+      }
+      const pause = pauseBefore(fullTries);
+      watch.again(error, pause);
+      await sleep(pause, options.signal);
+      fullTries++;
+      return openAttempt();
+    },
+    finish(error) {
+      end(error);
+      return about(origin, error);
+    }
+  };
+  const openAttempt = async () => {
+    let size = file2?.size ?? null;
+    let expectedSha = hexSha256(file2?.sha256);
+    const hasher = createHasher();
+    let strong = null;
+    let packed = false;
+    let reader;
+    let received = 0;
+    let since = 0;
+    let tried = 1;
+    let skip = 0;
+    let isZip = false;
+    const last2 = [];
+    let kept = 0;
+    const hasEnd = () => isZip;
+    const ask2 = (from, mark, own = options, attempt = fullTries) => client.send(from === 0 ? { ...plain3, attempt } : {
+      ...plain3,
+      attempt,
+      headers: { ...plain3.headers, range: `bytes=${from}-`, ...mark ? { "if-range": mark } : {} }
+    }, own, async (response, opened2, before) => {
+      opened2();
+      tried = Math.max(tried, before);
+      return response;
+    });
+    const check = ({ status, headers }) => {
+      if (status === 204)
+        throw notTheResult("an empty answer came");
+      const tag = headers.get("etag");
+      const headerSha = reprDigest(headers.get("repr-digest"));
+      if (received > 0) {
+        if (tag !== strong)
+          throw new NovitoraError("The file changed while it was being downloaded.");
+        if (expectedSha !== null && headerSha !== null && headerSha !== expectedSha)
+          throw new NovitoraError("The file changed while it was being downloaded.");
+        skip = status === 206 ? 0 : received;
+      } else if (headerSha !== null) {
+        if (expectedSha !== null && headerSha !== expectedSha)
+          throw notTheResult("the server sent a file with a different checksum");
+        expectedSha = headerSha;
+      }
+      if (status === 206) {
+        const [, start, whole] = headers.get("content-range")?.match(/^bytes (\d+)-\d+\/(\d+)?/) ?? [];
+        if (Number(start) !== received)
+          throw new NovitoraError("The server sent another part of the file than asked for.");
+        if (whole)
+          size ??= Number(whole);
+        if (size === null)
+          throw new NovitoraError("The server does not say how much of the file is missing.");
+      }
+      packed = /\S/.test((headers.get("content-encoding") ?? "").replace(/identity|,/gi, ""));
+      if (received > 0)
+        return;
+      const length = headers.get("content-length");
+      const told = length !== null && !packed && status !== 206 ? Number(length) : null;
+      size ??= told;
+      if (!file2 && /^text\/html\b/i.test(headers.get("content-type") ?? ""))
+        throw notTheResult("a web page came instead of the files");
+      if (told !== null && told !== size)
+        throw notTheResult(`${told} bytes came, and it has ${size}`);
+      strong = tag && !tag.startsWith("W/") ? tag : null;
+      isZip = !file2 && /^application\/zip\b/i.test(headers.get("content-type") ?? "");
+    };
+    const take = async (response) => {
+      try {
+        check(response);
+      } catch (error) {
+        await response.body?.cancel().catch(() => {
+        });
+        throw endsAs("damaged", error);
+      }
+      reader = response.body?.getReader();
+      since = received;
+    };
+    const first = await ask2(0, null);
+    await take(first);
+    const tell = (isEnd) => workOf(options)?.progress("download", received, size, "", isEnd);
+    tell();
+    const askAgain = async (cause) => {
+      for (let last3 = cause; ; ) {
+        if (options.signal?.aborted)
+          throw new AbortError();
+        const answer = last3 instanceof APIError ? last3 : void 0;
+        const pause = answer && !answer.retryable ? void 0 : pauseBefore(tried, answer?.headers);
+        const lost = packed || received > 0 && !strong || !client.repeats(options);
+        if (lost || tried >= TRIES || pause === void 0) {
+          throw last3 instanceof NovitoraError ? last3 : new APIConnectionError("The download broke off.", { cause: last3 });
+        }
+        watch.again(last3, pause);
+        await sleep(pause, options.signal);
+        tried++;
+        try {
+          return await ask2(received, strong, { ...options, retries: false }, tried);
+        } catch (error) {
+          last3 = error;
+        }
+      }
+    };
+    const readOn = async () => {
+      for (; ; ) {
+        let timer;
+        try {
+          const silence = new Promise((_, reject) => {
+            timer = setTimeout(() => reject(new Error("no bytes came for a minute")), SILENCE_MS);
+          });
+          const part = reader ? await Promise.race([reader.read(), silence]) : { done: true, value: void 0 };
+          if (part.done) {
+            const missing = Math.max(skip, (size ?? 0) - received);
+            if (missing > 0)
+              throw new Error(`${missing} bytes are missing`);
+            if (hasEnd() && !isWholeZip(new Uint8Array(await new Blob(last2).arrayBuffer()), received)) {
+              size = null;
+              throw new Error("the end of the ZIP is missing");
+            }
+            if (expectedSha !== null && hexOf(hasher.digest()) !== expectedSha) {
+              const error = endsAs("damaged", new NovitoraError("The downloaded file did not match its checksum."));
+              restartable.add(error);
+              throw error;
+            }
+            return void 0;
+          }
+          let bytes3 = part.value;
+          if (skip > 0) {
+            const cut = Math.min(skip, bytes3.length);
+            skip -= cut;
+            bytes3 = bytes3.subarray(cut);
+          }
+          if (bytes3.length === 0)
+            continue;
+          received += bytes3.length;
+          if (size !== null && received > size)
+            throw endsAs("damaged", notTheResult(`more than its ${size} bytes came`));
+          hasher.update(bytes3);
+          if (received - since >= PROGRESS)
+            tried = 1;
+          if (hasEnd()) {
+            const piece = bytes3.slice(-ZIP_END);
+            last2.push(piece);
+            kept += piece.length;
+            for (let first2 = last2[0]; first2 && kept - first2.length >= ZIP_END; first2 = last2[0]) {
+              kept -= first2.length;
+              last2.shift();
+            }
+          }
+          tell();
+          return bytes3;
+        } catch (cause) {
+          await reader?.cancel().catch(() => {
+          });
+          if (cause instanceof NovitoraError)
+            throw cause;
+          await take(await askAgain(cause));
+        } finally {
+          clearTimeout(timer);
+        }
+      }
+    };
+    const stream = new ReadableStream({
+      async pull(controller) {
+        const bytes3 = await readOn().catch((error) => {
+          if (managed && typeof error === "object" && error !== null && restartable.has(error) && fullTries < maxFull) {
+            throw error;
+          }
+          end(error);
+          throw about(origin, error);
+        });
+        if (bytes3)
+          return controller.enqueue(bytes3);
+        tell(true);
+        watch.end();
+        end();
+        controller.close();
+      },
+      async cancel(reason) {
+        if (!managed) {
+          watch.end(new AbortError());
+          end(new AbortError());
+        }
+        await reader?.cancel(reason);
+      }
+    }, { highWaterMark: 0 });
+    const type2 = first.headers.get("content-type");
+    const unnamed = isZip ? "result.zip" : "result";
+    const given = file2?.name ?? nameIn(first.headers.get("content-disposition")) ?? unnamed;
+    const result = new Download(safeName(String(given), unnamed), size, type2, stream, isZip);
+    return Object.defineProperty(result, MANAGE, { value: manager });
+  };
+  return openAttempt();
 };
 
 // node_modules/@novitora/sdk/dist/esm/files.js
@@ -975,14 +1466,61 @@ var forEach = async (all, signal, work2) => {
 };
 var inMemory = limiter(2);
 var sendFile = async (client, file2, key, limit, options, patient = false) => {
-  const own = { ...options, idempotencyKey: key };
+  const maxTries = client.repeats(options) ? TRIES : 1;
   if (file2.blob.size <= ONE_REQUEST) {
+    const whole = await sha256OfBlob(file2.blob);
     const body = await formOf([["file", file2]]);
     const headers = { "content-type": body.type };
     const call2 = { method: "POST", path: "/v1/files", body, headers, takesKey: true, patient, isStep: true };
-    return limit(() => client.calls.follow("upload", () => client.json(call2, own)), options.signal);
+    return client.calls.follow("upload", async () => {
+      for (let attempt = 1; ; attempt++) {
+        const own = {
+          ...options,
+          idempotencyKey: attempt === 1 ? key : `sdk-${crypto.randomUUID()}`
+        };
+        const uploaded = await limit(() => client.json(call2, own), options.signal);
+        if (matchesFile(uploaded, whole, null, file2.blob.size))
+          return uploaded;
+        if (attempt >= maxTries) {
+          throw endsAs("damaged", new NovitoraError("The uploaded file did not match its checksum."));
+        }
+        await sleep(pauseBefore(attempt), options.signal);
+      }
+    });
   }
-  return client.calls.follow("upload", () => sendParts(client, file2, limit, own, patient));
+  return client.calls.follow("upload", async () => {
+    for (let attempt = 1; ; attempt++) {
+      const own = {
+        ...options,
+        idempotencyKey: attempt === 1 ? key : `sdk-${crypto.randomUUID()}`
+      };
+      const { uploaded, digests, parts } = await sendParts(client, file2, limit, own, patient);
+      let matched = true;
+      if (parts && hasChecksum(uploaded)) {
+        for (const part of parts) {
+          if (!digests.has(part.offset)) {
+            const piece = await file2.blob.slice(part.offset, part.offset + part.size);
+            digests.set(part.offset, await sha256OfBlob(piece));
+          }
+        }
+        const ordered = [...parts].sort((a, b) => a.offset - b.offset).map((part) => digests.get(part.offset));
+        matched = matchesFile(uploaded, ordered.length === 1 ? ordered[0] : null, ordered, file2.blob.size);
+      } else if (hexSha256(uploaded.sha256) !== null) {
+        const whole = await sha256OfBlob(await file2.blob.slice(0, file2.blob.size));
+        matched = matchesFile(uploaded, whole, null, file2.blob.size);
+      } else {
+        matched = matchesFile(uploaded, null, null, file2.blob.size);
+      }
+      if (!matched) {
+        if (attempt >= maxTries) {
+          throw endsAs("damaged", new NovitoraError("The uploaded file did not match its checksum."));
+        }
+        await sleep(pauseBefore(attempt), options.signal);
+        continue;
+      }
+      return uploaded;
+    }
+  });
 };
 var sendParts = async (client, { blob, name }, limit, own, patient) => {
   const { idempotencyKey: _, ...options } = own;
@@ -991,8 +1529,11 @@ var sendParts = async (client, { blob, name }, limit, own, patient) => {
   let uploaded = await ask2();
   const { id } = uploaded;
   const tell = (bytes3) => workOf(options)?.progress("upload", bytes3, blob.size, id);
+  const digests = /* @__PURE__ */ new Map();
+  let lastParts;
   for (let round = 1; uploaded.upload; round++) {
     const { parts, headers } = uploaded.upload;
+    lastParts = parts;
     const missing = parts.filter((part) => !part.received);
     let there = blob.size - missing.reduce((sum2, { size }) => sum2 + size, 0);
     tell(there);
@@ -1005,11 +1546,13 @@ var sendParts = async (client, { blob, name }, limit, own, patient) => {
         if (expired)
           return;
         const body = await blob.slice(part.offset, part.offset + part.size);
+        const digest = await sha256OfBlob(body);
+        digests.set(part.offset, digest);
         const call2 = {
           method: "PUT",
           path: client.link(part.url),
           body,
-          headers,
+          headers: { ...headers, "content-digest": contentDigest(digest) },
           auth: false,
           patient,
           isStep: true
@@ -1035,13 +1578,13 @@ var sendParts = async (client, { blob, name }, limit, own, patient) => {
       throw failure;
     if (!expired) {
       const look = { method: "GET", path: `/v1/files/${segment(uploaded.id)}`, patient, isStep: true };
-      return client.json(look, options);
+      return { uploaded: await client.json(look, options), digests, parts: lastParts };
     }
     if (round >= 5)
       throw endsAs("late", new NovitoraError("The addresses for this upload ran out again and again: the connection is too slow."));
     uploaded = await ask2();
   }
-  return uploaded;
+  return { uploaded, digests, parts: lastParts };
 };
 var lookAt = (input2, entry = "") => {
   const json = {};
@@ -1327,6 +1870,20 @@ var sendWithNode = () => {
     runtime.fetch = inDeno() ? denoFetch : nodeFetch;
 };
 
+// node_modules/@novitora/sdk/dist/esm/node-hash.js
+import { createHash } from "node:crypto";
+var nodeHasher = () => {
+  const hash = createHash("sha256");
+  return {
+    update(chunk) {
+      hash.update(chunk);
+    },
+    digest() {
+      return new Uint8Array(hash.digest());
+    }
+  };
+};
+
 // node_modules/@novitora/sdk/dist/esm/report.js
 var DOTTED = /^[\w.:[\]-]+$/;
 var FORMS = {
@@ -1498,9 +2055,14 @@ var idOf = (thing) => thing ? { [`${thing.id}`.startsWith("batch_") ? "batch_id"
 var reasonOf = (error) => {
   if (error instanceof APITimeoutError)
     return "timeout";
-  if (!(error instanceof APIError))
-    return "connection_lost";
-  return error.status === 429 ? "rate_limited" : didNothing(error.status) ? "unavailable" : "server_error";
+  if (error instanceof APIError) {
+    if (error.status === 429)
+      return "rate_limited";
+    if (error.status === 409 && error.retryable)
+      return "damaged";
+    return didNothing(error.status) ? "unavailable" : "server_error";
+  }
+  return endOf(error) === "damaged" ? "damaged" : "connection_lost";
 };
 var hostOf = (url) => {
   if (!url)
@@ -1886,273 +2448,6 @@ var BatchesWithRun = class extends Batches {
   }
 };
 
-// node_modules/@novitora/sdk/dist/esm/download.js
-var SILENCE_MS = 6e4;
-var PROGRESS = 64 * 1024;
-var nameIn = (header) => {
-  const encoded = header?.match(/filename\*\s*=\s*utf-8''([^;]+)/i)?.[1];
-  if (encoded) {
-    try {
-      return decodeURIComponent(encoded.trim());
-    } catch {
-    }
-  }
-  return header?.match(/filename\s*=\s*"([^"]*)"/i)?.[1] ?? header?.match(/filename\s*=\s*([^;"]+)/i)?.[1]?.trim();
-};
-var ZIP_END = 20 + 22 + 65535;
-var isWholeZip = (end, length) => {
-  const view = new DataView(end.buffer, end.byteOffset, end.length);
-  for (let at2 = end.length - 22; at2 >= 0; at2--) {
-    if (view.getUint32(at2, true) !== 101010256 || at2 + 22 + view.getUint16(at2 + 20, true) !== end.length)
-      continue;
-    const place = length - end.length + at2;
-    if (view.getUint32(at2 + 12, true) + view.getUint32(at2 + 16, true) === place)
-      return true;
-    if (at2 < 20 || view.getUint32(at2 - 20, true) !== 117853008)
-      continue;
-    if (Number(view.getBigUint64(at2 - 12, true)) === place - 76)
-      return true;
-  }
-  return false;
-};
-var Download = class {
-  name;
-  size;
-  contentType;
-  stream;
-  isZip;
-  constructor(name, size, contentType, stream, isZip = false) {
-    this.name = name;
-    this.size = size;
-    this.contentType = contentType;
-    this.stream = stream;
-    this.isZip = isZip;
-  }
-  async blob() {
-    return new Response(this.stream, { headers: { "content-type": this.contentType ?? "" } }).blob();
-  }
-  async bytes() {
-    return new Uint8Array(await new Response(this.stream).arrayBuffer());
-  }
-  async text() {
-    return new Response(this.stream).text();
-  }
-};
-var placeOf = async (client, source, options, origin) => {
-  if (typeof source !== "string" && typeof source?.id !== "string")
-    throw new NovitoraError("download() takes a job, a batch or a file, or the id of one.");
-  const id = typeof source === "string" ? source : source.id;
-  const kind = id.startsWith("job_") ? "jobs" : id.startsWith("batch_") ? "batches" : "files";
-  const isRead = typeof source !== "string" && (kind === "files" || "status" in source);
-  const thing = isRead ? source : await client.json({ method: "GET", path: `/v1/${kind}/${segment(id)}`, isStep: true }, options);
-  origin.thing = thing;
-  if ("counts" in thing) {
-    const batch = thing;
-    const call3 = batch.download_url ? { method: "GET", path: client.link(batch.download_url), auth: false } : { method: "GET", path: `/v1/batches/${segment(batch.id)}/content` };
-    return { call: call3, file: void 0 };
-  }
-  const isJob = "outputs" in thing;
-  if (isJob) {
-    const job = thing;
-    if (job.status === "succeeded" && job.output_count === 0) {
-      throw new NovitoraError(`The job ${job.id} made no file. What it found is in \`data\`.`);
-    }
-    const results = job.outputs.filter((file3) => file3.label === null);
-    const call3 = job.download_url ? { method: "GET", path: client.link(job.download_url), auth: false } : { method: "GET", path: `/v1/jobs/${segment(job.id)}/content` };
-    return { call: call3, file: results.length === 1 ? results[0] : void 0 };
-  }
-  const file2 = thing;
-  const call2 = file2.url ? { method: "GET", path: client.link(file2.url), auth: false } : { method: "GET", path: `/v1/files/${segment(file2.id)}/content` };
-  return { call: call2, file: file2 };
-};
-var notTheResult = (why) => new NovitoraError(`This is not the result: ${why}.`);
-var about = ({ thing, watch }, error) => {
-  watch?.end(error);
-  const kind = /^(job|batch)_/.exec(thing?.id)?.[1];
-  if (kind && error instanceof NovitoraError && !error[kind])
-    Object.defineProperty(error, kind, { value: thing, enumerable: false });
-  return error;
-};
-var download = async (client, source, options) => {
-  const origin = { thing: typeof source === "string" ? { id: source } : source };
-  const end = client.calls.begin("download");
-  try {
-    return await begin(client, source, options, origin, end);
-  } catch (error) {
-    end(error);
-    throw about(origin, error);
-  }
-};
-var begin = async (client, source, options, origin, end) => {
-  const { call: call2, file: file2 } = await placeOf(client, source, options, origin);
-  const watch = new Watch(options);
-  origin.watch = watch;
-  const plain3 = { ...call2, watch, isStep: true, headers: { "accept-encoding": "identity" } };
-  const ask2 = (from, mark, own = options, attempt = 1) => client.send(from === 0 ? { ...plain3, attempt } : {
-    ...plain3,
-    attempt,
-    headers: { ...plain3.headers, range: `bytes=${from}-`, ...mark ? { "if-range": mark } : {} }
-  }, own, async (response, opened2, before) => {
-    opened2();
-    tried = Math.max(tried, before);
-    return response;
-  });
-  let size = file2?.size ?? null;
-  let strong = null;
-  let packed = false;
-  let reader;
-  let received = 0;
-  let since = 0;
-  let tried = 1;
-  let skip = 0;
-  let isZip = false;
-  const last2 = [];
-  let kept = 0;
-  const hasEnd = () => isZip;
-  const check = ({ status, headers }) => {
-    if (status === 204)
-      throw notTheResult("an empty answer came");
-    const tag = headers.get("etag");
-    if (received > 0) {
-      if (tag !== strong)
-        throw new NovitoraError("The file changed while it was being downloaded.");
-      skip = status === 206 ? 0 : received;
-    }
-    if (status === 206) {
-      const [, start, whole] = headers.get("content-range")?.match(/^bytes (\d+)-\d+\/(\d+)?/) ?? [];
-      if (Number(start) !== received)
-        throw new NovitoraError("The server sent another part of the file than asked for.");
-      if (whole)
-        size ??= Number(whole);
-      if (size === null)
-        throw new NovitoraError("The server does not say how much of the file is missing.");
-    }
-    packed = /\S/.test((headers.get("content-encoding") ?? "").replace(/identity|,/gi, ""));
-    if (received > 0)
-      return;
-    const length = headers.get("content-length");
-    const told = length !== null && !packed && status !== 206 ? Number(length) : null;
-    size ??= told;
-    if (!file2 && /^text\/html\b/i.test(headers.get("content-type") ?? ""))
-      throw notTheResult("a web page came instead of the files");
-    if (told !== null && told !== size)
-      throw notTheResult(`${told} bytes came, and it has ${size}`);
-    strong = tag && !tag.startsWith("W/") ? tag : null;
-    isZip = !file2 && /^application\/zip\b/i.test(headers.get("content-type") ?? "");
-  };
-  const take = async (response) => {
-    try {
-      check(response);
-    } catch (error) {
-      await response.body?.cancel().catch(() => {
-      });
-      throw endsAs("damaged", error);
-    }
-    reader = response.body?.getReader();
-    since = received;
-  };
-  const first = await ask2(0, null);
-  await take(first);
-  const tell = (isEnd) => workOf(options)?.progress("download", received, size, "", isEnd);
-  tell();
-  const askAgain = async (cause) => {
-    for (let last3 = cause; ; ) {
-      if (options.signal?.aborted)
-        throw new AbortError();
-      const answer = last3 instanceof APIError ? last3 : void 0;
-      const pause = answer && !answer.retryable ? void 0 : pauseBefore(tried, answer?.headers);
-      const lost = packed || received > 0 && !strong || !client.repeats(options);
-      if (lost || tried >= TRIES || pause === void 0) {
-        throw last3 instanceof NovitoraError ? last3 : new APIConnectionError("The download broke off.", { cause: last3 });
-      }
-      watch.again(last3, pause);
-      await sleep(pause, options.signal);
-      tried++;
-      try {
-        return await ask2(received, strong, { ...options, retries: false }, tried);
-      } catch (error) {
-        last3 = error;
-      }
-    }
-  };
-  const readOn = async () => {
-    for (; ; ) {
-      let timer;
-      try {
-        const silence = new Promise((_, reject) => {
-          timer = setTimeout(() => reject(new Error("no bytes came for a minute")), SILENCE_MS);
-        });
-        const part = reader ? await Promise.race([reader.read(), silence]) : { done: true, value: void 0 };
-        if (part.done) {
-          const missing = Math.max(skip, (size ?? 0) - received);
-          if (missing > 0)
-            throw new Error(`${missing} bytes are missing`);
-          if (hasEnd() && !isWholeZip(new Uint8Array(await new Blob(last2).arrayBuffer()), received)) {
-            size = null;
-            throw new Error("the end of the ZIP is missing");
-          }
-          return void 0;
-        }
-        let bytes3 = part.value;
-        if (skip > 0) {
-          const cut = Math.min(skip, bytes3.length);
-          skip -= cut;
-          bytes3 = bytes3.subarray(cut);
-        }
-        if (bytes3.length === 0)
-          continue;
-        received += bytes3.length;
-        if (size !== null && received > size)
-          throw endsAs("damaged", notTheResult(`more than its ${size} bytes came`));
-        if (received - since >= PROGRESS)
-          tried = 1;
-        if (hasEnd()) {
-          const piece = bytes3.slice(-ZIP_END);
-          last2.push(piece);
-          kept += piece.length;
-          for (let first2 = last2[0]; first2 && kept - first2.length >= ZIP_END; first2 = last2[0]) {
-            kept -= first2.length;
-            last2.shift();
-          }
-        }
-        tell();
-        return bytes3;
-      } catch (cause) {
-        await reader?.cancel().catch(() => {
-        });
-        if (cause instanceof NovitoraError)
-          throw cause;
-        await take(await askAgain(cause));
-      } finally {
-        clearTimeout(timer);
-      }
-    }
-  };
-  const stream = new ReadableStream({
-    async pull(controller) {
-      const bytes3 = await readOn().catch((error) => {
-        end(error);
-        throw about(origin, error);
-      });
-      if (bytes3)
-        return controller.enqueue(bytes3);
-      tell(true);
-      watch.end();
-      end();
-      controller.close();
-    },
-    async cancel(reason) {
-      watch.end(new AbortError());
-      end(new AbortError());
-      await reader?.cancel(reason);
-    }
-  }, { highWaterMark: 0 });
-  const type2 = first.headers.get("content-type");
-  const unnamed = isZip ? "result.zip" : "result";
-  const given = file2?.name ?? nameIn(first.headers.get("content-disposition")) ?? unnamed;
-  return new Download(safeName(String(given), unnamed), size, type2, stream, isZip);
-};
-
 // node_modules/@novitora/sdk/dist/esm/client.js
 var carried = (body) => "body" in body ? { ...body, headers: { "content-type": body.body.type } } : body;
 var FilesWithUpload = class extends Files {
@@ -2302,6 +2597,7 @@ var Novitora = class {
 // node_modules/@novitora/sdk/dist/esm/node.js
 sendWithNode();
 runtime.events = nodeEvents;
+runtime.hasher = nodeHasher;
 runtime.reason = nodeReason;
 var FOUR_GIB = 2 ** 32;
 var WHY = {
@@ -2329,7 +2625,7 @@ var opened = async (path2, how) => {
     if (process.platform === "win32")
       await tryToOpen(path2);
     else
-      await access(path2, constants.R_OK).catch(() => tryToOpen(path2));
+      await access(path2, constants2.R_OK).catch(() => tryToOpen(path2));
     return await how(info);
   } catch (error) {
     throw aboutFile(`The file ${resolve(path2)} cannot be read`, error);
@@ -2390,43 +2686,65 @@ var fromPath = (path2, options = {}) => {
   return Object.defineProperty(file2, OPEN, { value: () => openToSend(place) });
 };
 var save = async (result, path2) => {
-  const download3 = await result;
+  let current = await result;
   if (typeof path2 !== "string") {
-    await download3.stream.cancel().catch(() => {
+    await current.stream.cancel().catch(() => {
     });
     throw new NovitoraError("save() takes a path.");
   }
   const isFolder2 = path2.endsWith("/") || path2.endsWith(sep) || await stat(path2).then((info) => info.isDirectory(), () => false);
-  const target = resolve(isFolder2 ? join(path2, basename(download3.name)) : path2);
-  const partial = join(dirname(target), `.novitora-${randomBytes(6).toString("hex")}.part`);
+  const target = resolve(isFolder2 ? join(path2, basename(current.name)) : path2);
+  let mode;
   try {
-    if (download3.isZip && !/\.zip$/i.test(target)) {
+    if (current.isZip && !/\.zip$/i.test(target)) {
       throw new NovitoraError("The result is several files, so it comes as a ZIP. End the path with .zip, or take the files one by one: `jobs.outputs(id)` has those of a job, and `jobs.list({ batch_id })` the jobs of a batch.");
     }
     const there = await stat(target).catch(() => void 0);
     if (there && !there.isFile())
       throw new NovitoraError(`${JSON.stringify(target)} is not a file, perhaps a folder.`);
     await mkdir(dirname(target), { recursive: true });
-    const source = Readable2.fromWeb(download3.stream);
-    const mode = there && there.mode & 511;
-    await pipeline2(source, fs.createWriteStream(partial, { flags: "wx", ...mode === void 0 ? {} : { mode } }));
-    if (mode !== void 0)
-      await chmod(partial, mode);
-    await rename(partial, target);
+    mode = there && there.mode & 511;
   } catch (error) {
-    await download3.stream.cancel().catch(() => {
-    });
-    await rm(partial, { force: true }).catch(() => {
+    await current.stream.cancel().catch(() => {
     });
     throw aboutFile(`The result cannot be saved as ${target}`, error);
   }
-  return target;
+  const manager = current[MANAGE];
+  if (manager && !current.stream.locked)
+    manager.claim();
+  for (; ; ) {
+    const partial = join(dirname(target), `.novitora-${randomBytes(6).toString("hex")}.part`);
+    try {
+      const source = Readable2.fromWeb(current.stream);
+      await pipeline2(source, fs.createWriteStream(partial, { flags: "wx", ...mode === void 0 ? {} : { mode } }));
+      if (mode !== void 0)
+        await chmod(partial, mode);
+      await rename(partial, target);
+      return target;
+    } catch (error) {
+      await current.stream.cancel().catch(() => {
+      });
+      await rm(partial, { force: true }).catch(() => {
+      });
+      if (manager) {
+        const next = await manager.retry(error).catch((retryError) => {
+          throw aboutFile(`The result cannot be saved as ${target}`, manager.finish(retryError));
+        });
+        if (next) {
+          current = next;
+          continue;
+        }
+        throw aboutFile(`The result cannot be saved as ${target}`, manager.finish(error));
+      }
+      throw aboutFile(`The result cannot be saved as ${target}`, error);
+    }
+  }
 };
 
 // node_modules/novitora/dist/program.js
 import { readdir as readdir2 } from "node:fs/promises";
 import { join as join4 } from "node:path";
-import { createHash } from "node:crypto";
+import { createHash as createHash2 } from "node:crypto";
 import { createReadStream } from "node:fs";
 import { stat as stat2 } from "node:fs/promises";
 import { basename as basename2, dirname as dirname2, extname, join as join2, resolve as resolve4, sep as sep3 } from "node:path";
@@ -2438,7 +2756,7 @@ import { basename as basename3, dirname as dirname3, normalize, relative, resolv
 import * as nativeFs from "fs";
 import { isAbsolute as isAbsolute2, parse, posix as posix2, relative as relative2, resolve as resolve32, sep as sep22 } from "node:path";
 import { createReadStream as createReadStream2 } from "node:fs";
-import { access as access2, constants as constants2 } from "node:fs/promises";
+import { access as access2, constants as constants3 } from "node:fs/promises";
 import { basename as basename32, dirname as dirname32, extname as extname2, join as join3, resolve as resolve5 } from "node:path";
 import { Readable as Readable3 } from "node:stream";
 import { createWriteStream as createWriteStream2, rmSync } from "node:fs";
@@ -2454,7 +2772,7 @@ import { createReadStream as createReadStream3 } from "node:fs";
 import { open as open22, rm as rm3, truncate } from "node:fs/promises";
 import { isAbsolute as isAbsolute3 } from "node:path";
 import { createInterface } from "node:readline";
-import { createHash as createHash2, randomUUID } from "node:crypto";
+import { createHash as createHash22, randomUUID } from "node:crypto";
 import { readFile, rm as rm22, stat as stat32, utimes, writeFile } from "node:fs/promises";
 import { hostname } from "node:os";
 import { setTimeout as sleep2 } from "node:timers/promises";
@@ -5242,7 +5560,7 @@ var keyOf = (path2) => oneLine2(path2.normalize().toLowerCase());
 var infoOf = (path2) => stat2(path2).catch(() => void 0);
 var pathsOf = (sources) => new Set(sources.flatMap(({ path: path2 }) => path2 === void 0 ? [] : [keyOf(path2)]));
 var sha256 = async (path2) => {
-  const hash = createHash("sha256");
+  const hash = createHash2("sha256");
   for await (const chunk of createReadStream(path2)) hash.update(chunk);
   return hash.digest("hex");
 };
@@ -5522,7 +5840,7 @@ var checkFolder = async (folder) => {
   let there = folder;
   while (!await infoOf(there) && dirname32(there) !== there) there = dirname32(there);
   if (!(await infoOf(there))?.isDirectory()) throw new UsageError(`${there} is not a folder, so nothing can go there.`);
-  await access2(there, constants2.W_OK).catch(() => {
+  await access2(there, constants3.W_OK).catch(() => {
     throw new UsageError(`No file can be saved in ${there}: it is not writable. Say with --out where the results go.`);
   });
 };
@@ -6291,7 +6609,7 @@ var lock = async (path2, signal, look = 500) => {
   };
   const clear = async (file2, dead, depth = 0) => {
     const about3 = `${depth} ${dead?.text}`;
-    const claim = `${path2}.${createHash2("sha256").update(about3).digest("hex").slice(0, 16)}`;
+    const claim = `${path2}.${createHash22("sha256").update(about3).digest("hex").slice(0, 16)}`;
     if (await make(claim)) {
       try {
         await removeSame(file2, dead);
@@ -11163,7 +11481,7 @@ Register-ArgumentCompleter -Native -CommandName novitora -ScriptBlock {
 `;
 var SCRIPTS = { bash: BASH, zsh: ZSH, fish: FISH, powershell: POWERSHELL };
 var wantsTelemetry = (env3) => !/^(0|false|off|no)$/i.test(env3.NOVITORA_TELEMETRY?.trim() ?? "");
-var VERSION2 = "1.8.0";
+var VERSION2 = "1.9.0";
 var OURS = "https://api.novitora.com";
 var OTHERS = [
   { name: "uploads", host: "upload.novitora.com", without: "Without it no big file can be sent." },
