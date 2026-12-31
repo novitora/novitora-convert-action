@@ -50,6 +50,7 @@ var safeName = (given, unnamed) => {
 
 // node_modules/@novitora/sdk/dist/esm/errors.js
 var KINDS = /* @__PURE__ */ Symbol.for("novitora.kinds");
+var FACTS = /* @__PURE__ */ Symbol.for("novitora.facts");
 var NovitoraError = class extends Error {
   /** @internal */
   static kind = "NovitoraError";
@@ -122,7 +123,7 @@ var APIError = class _APIError extends NovitoraError {
     this.param = textIn(detail?.param);
     this.retryable = typeof detail?.retryable === "boolean" ? detail.retryable : didNothing(status) || isBroken(status);
     this.docsUrl = textIn(detail?.docs_url);
-    this.requestId = textIn(detail?.request_id) ?? textIn(headers.get("request-id") ?? headers.get("cf-ray"));
+    this.requestId = textIn(detail?.request_id) ?? requestIdOf(headers);
     this.retryAfter = retryAfterSeconds(headers);
   }
   /** The error class for a status, so you can catch, say, every `RateLimitError`. */
@@ -227,6 +228,7 @@ var JobFailedError = class extends NovitoraError {
     this.retryable = job.error?.retryable ?? false;
   }
 };
+var requestIdOf = (headers) => textIn(headers.get("request-id") ?? headers.get("cf-ray"));
 var detailOf = (body) => {
   const error = typeof body === "object" && body !== null ? body.error : void 0;
   return typeof error === "object" && error !== null ? error : void 0;
@@ -237,9 +239,9 @@ var retryAfterSeconds = (headers) => {
     return void 0;
   if (/^\d+(\.\d+)?$/.test(value))
     return Number(value);
-  const now2 = Date.parse(headers.get("date") ?? "") || Date.now();
+  const now4 = Date.parse(headers.get("date") ?? "") || Date.now();
   const date = Date.parse(value);
-  return Number.isNaN(date) ? void 0 : Math.max(0, (date - now2) / 1e3);
+  return Number.isNaN(date) ? void 0 : Math.max(0, (date - now4) / 1e3);
 };
 
 // node_modules/@novitora/sdk/dist/esm/last-calls.js
@@ -320,7 +322,8 @@ var checkNames = (options, known) => {
 
 // node_modules/@novitora/sdk/dist/esm/runtime.js
 var runtime = {
-  fetch: typeof fetch === "function" ? (url, init) => fetch(url, init) : void 0
+  fetch: typeof fetch === "function" ? (url, init) => fetch(url, init) : void 0,
+  reason: (cause) => cause instanceof Error && cause.message ? `: ${cause.message}` : "."
 };
 var agent = () => globalThis.navigator?.userAgent ?? "";
 var inDeno = () => /^Deno\//.test(agent());
@@ -348,7 +351,56 @@ var env = (name) => {
 };
 
 // node_modules/@novitora/sdk/dist/esm/version.js
-var VERSION = "1.9.0";
+var VERSION = "1.10.0";
+
+// node_modules/@novitora/sdk/dist/esm/watch.js
+var WORK = /* @__PURE__ */ Symbol("novitora.work");
+var workOf = (options) => options[WORK];
+var now = () => performance.now();
+var Watch = class {
+  #work;
+  #began = now();
+  #tryBegan = this.#began;
+  #ended = false;
+  /** How many were sent. */
+  attempts = 0;
+  /** From its start to its end. */
+  ms = 0;
+  /** The method, the path when it went to the API, and the whole address. Empty until it is sent. */
+  to = [];
+  /** Of the last try, if one came. */
+  answer;
+  constructor(options) {
+    this.#work = workOf(options);
+  }
+  /** A try begins. */
+  sent(...to) {
+    this.attempts++;
+    this.#tryBegan = now();
+    this.to = to;
+    this.answer = void 0;
+  }
+  /** This went wrong, and after `pause` milliseconds comes another try. */
+  again(error, pause) {
+    this.#work?.retry(this, error, pause, now() - this.#tryBegan);
+  }
+  /**
+   * It is over, well or with an error. Only the first end counts, and what was never sent has none.
+   */
+  end(error) {
+    if (this.#ended || !this.to[0])
+      return;
+    this.#ended = true;
+    this.ms = now() - this.#began;
+    this.#work?.call(this, error);
+    if (!(error instanceof NovitoraError))
+      return;
+    const { to, attempts, ms } = this;
+    const facts = () => ({ to: to.slice(0, 2), attempts, ms });
+    Object.defineProperty(error, FACTS, { value: facts, configurable: true });
+  }
+};
+var asRun = (tool2, options, work2) => workOf(options)?.run(tool2, work2) ?? work2();
 
 // node_modules/@novitora/sdk/dist/esm/transport.js
 var DEFAULT_BASE_URL = "https://api.novitora.com";
@@ -370,6 +422,7 @@ var CLIENT_OPTIONS = {
   fetch: true,
   headers: true,
   userAgent: true,
+  onEvent: true,
   telemetry: true,
   dangerouslyAllowBrowser: true
 };
@@ -445,6 +498,8 @@ var Transport = class {
   fetch;
   userAgent;
   guarded;
+  /** Undefined when nobody wants to know what happens. */
+  #events;
   constructor(options = {}) {
     checkNames(options, CLIENT_OPTIONS);
     const given = options.apiKey === void 0 ? env("NOVITORA_API_KEY") : options.apiKey;
@@ -466,6 +521,12 @@ var Transport = class {
     this.guarded = inWebPage() && !options.dangerouslyAllowBrowser;
     if (typeof this.#apiKey === "string")
       this.checkKey(this.#apiKey);
+    const { onEvent } = options;
+    if (onEvent !== void 0 && typeof onEvent !== "function")
+      throw new NovitoraError("onEvent is a function that takes an event.");
+    if (onEvent && !runtime.events)
+      throw new NovitoraError('For onEvent a web page or a Worker needs one more line: import "@novitora/sdk/events";');
+    this.#events = runtime.events?.(onEvent);
   }
   checkKey(key) {
     if (/[^\x21-\x7e]/.test(key)) {
@@ -488,6 +549,10 @@ var Transport = class {
       this.checkKey(key);
     this.#sent = [key, ...this.#sent.filter((one) => one !== key)].slice(0, 100);
     return key;
+  }
+  /** The options of a method, so that all requests it makes have the same number in the events. */
+  asOne(options) {
+    return !this.#events || workOf(options) ? options : { ...options, [WORK]: this.#events() };
   }
   /**
    * The address of an upload or a result, as the API gave it. Whoever knows it has the file, so no error quotes it. One
@@ -578,12 +643,24 @@ var Transport = class {
    */
   send(call2, options, read2) {
     const key = call2.takesKey ? repeatKeyOf(options) : void 0;
-    if (call2.isStep)
-      return keyed(key, () => this.tries(call2, options, read2, key));
-    return this.told(call2, (note) => keyed(key, () => this.tries(call2, options, (response, opened2, tried) => {
-      note(response);
-      return read2(response, opened2, tried);
-    }, key)));
+    const work2 = (note) => keyed(key, async () => {
+      const watch = call2.watch ?? new Watch(this.asOne(options));
+      const noted = (response, opened2, tried) => {
+        note?.(response);
+        return read2(response, opened2, tried);
+      };
+      let failure;
+      try {
+        return await this.tries(call2, options, noted, key, watch);
+      } catch (error) {
+        failure = error;
+        throw error;
+      } finally {
+        if (!call2.watch)
+          watch.end(failure);
+      }
+    });
+    return call2.isStep ? work2() : this.told(call2, work2);
   }
   /** Does a call of one request, and keeps how it ended. */
   async told(call2, work2) {
@@ -600,7 +677,7 @@ var Transport = class {
       throw error;
     }
   }
-  async tries(call2, options, read2, key) {
+  async tries(call2, options, read2, key, watch) {
     checkRequestOptions(options);
     const { url, own } = this.address(call2);
     const body = call2.body ?? (call2.json === void 0 ? void 0 : jsonOf(call2.json));
@@ -643,6 +720,7 @@ var Transport = class {
       const signal = options.signal ? AbortSignal.any([options.signal, clock.signal]) : clock.signal;
       let pause;
       try {
+        watch.sent(call2.method, own ? call2.path : "", url);
         const response = await this.fetch(url, {
           method: call2.method,
           headers,
@@ -653,6 +731,7 @@ var Transport = class {
         isAnswered = true;
         if (own)
           this.warn(call2, response.headers);
+        watch.answer = response;
         if (response.ok)
           return await read2(response, opened2, tried);
         const answer = await this.readAnswer(response).catch(() => void 0);
@@ -669,8 +748,10 @@ var Transport = class {
           }
         } else if (tried < tries && again2)
           pause = pauseBefore(tried, response.headers);
+        const error = APIError.from(response.status, answer, response.headers);
         if (pause === void 0)
-          throw APIError.from(response.status, answer, response.headers);
+          throw error;
+        watch.again(error, pause);
       } catch (cause) {
         if (options.signal?.aborted)
           throw new AbortError();
@@ -679,12 +760,13 @@ var Transport = class {
         const late = clock.signal.aborted;
         if (!isAnswered && !late)
           this.calls.giveBack(told);
-        if (!always || tried >= tries) {
-          const { host } = new URL(url);
-          throw late ? new APITimeoutError(`${host} did not answer within ${Math.round(limit) / 1e3} seconds.`) : new APIConnectionError(`The connection to ${host} failed${reasonOf(cause)}`, { cause });
-        }
+        const { host } = new URL(url);
+        const error = late ? new APITimeoutError(`${host} did not answer within ${Math.round(limit) / 1e3} seconds.`) : new APIConnectionError(`The connection to ${host} failed${runtime.reason(cause)}`, { cause });
+        if (!always || tried >= tries)
+          throw error;
         mayBeDone = true;
         pause = pauseBefore(tried);
+        watch.again(error, pause);
       } finally {
         clearTimeout(timer);
       }
@@ -718,28 +800,6 @@ var Transport = class {
 };
 var kindOf = ({ method, path: path2 }) => method === "POST" && /^\/v1\/(tools|batches)\/[^/]+$/.test(path2) ? "start" : "other";
 var lower = (all) => Object.fromEntries(all.flatMap((one) => Object.entries(one ?? {})).map(([name, value]) => [name.toLowerCase(), value]));
-var ADVICE = [
-  [/^(ENOTFOUND|EAI_AGAIN)$/, "Check the name, and whether this machine can look names up"],
-  [
-    /^(ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|EHOSTDOWN|ETIMEDOUT)$/,
-    "Check whether this machine may go there, and HTTPS_PROXY if your network has a proxy"
-  ],
-  [
-    /CERT|^UNABLE_TO_/,
-    "Your network may open the encryption: add its certificate to the system, or name its file in NODE_EXTRA_CA_CERTS"
-  ]
-];
-var reasonOf = (cause) => {
-  let inner = cause instanceof Error && cause.cause instanceof Error ? cause.cause : cause;
-  if (inner instanceof AggregateError && !inner.message)
-    inner = inner.errors[0];
-  if (!(inner instanceof Error))
-    return ".";
-  const { code: code2 } = inner;
-  const reason = inner.message.trim() || (isText(code2) ? code2 : "");
-  const advice = isText(code2) ? ADVICE.find(([codes]) => codes.test(code2))?.[1] : void 0;
-  return `${reason && `: ${reason}`}${advice ? `. ${advice}.` : reason ? "" : "."}`;
-};
 var isText = (value) => typeof value === "string";
 var textOf = (key) => {
   if (isText(key))
@@ -929,9 +989,13 @@ var sendParts = async (client, { blob, name }, limit, own, patient) => {
   const start = { method: "POST", path: "/v1/files/start-upload", json: { name, size: blob.size }, takesKey: true };
   const ask2 = () => client.json({ ...start, patient, isStep: true }, own);
   let uploaded = await ask2();
+  const { id } = uploaded;
+  const tell = (bytes3) => workOf(options)?.progress("upload", bytes3, blob.size, id);
   for (let round = 1; uploaded.upload; round++) {
     const { parts, headers } = uploaded.upload;
     const missing = parts.filter((part) => !part.received);
+    let there = blob.size - missing.reduce((sum2, { size }) => sum2 + size, 0);
+    tell(there);
     const stop2 = new AbortController();
     const signal = options.signal ? AbortSignal.any([options.signal, stop2.signal]) : stop2.signal;
     let expired = false;
@@ -952,6 +1016,8 @@ var sendParts = async (client, { blob, name }, limit, own, patient) => {
         };
         try {
           await client.json(call2, { ...options, signal });
+          there += part.size;
+          tell(there);
         } catch (error) {
           if (!(error instanceof APIError && error.status === 404))
             throw error;
@@ -1218,6 +1284,29 @@ var nodeFetch = async (url, init) => {
     throw error;
   }
 };
+var ADVICE = [
+  [/^(ENOTFOUND|EAI_AGAIN)$/, "Check the name, and whether this machine can look names up"],
+  [
+    /^(ECONNREFUSED|EHOSTUNREACH|ENETUNREACH|EHOSTDOWN|ETIMEDOUT)$/,
+    "Check whether this machine may go there, and HTTPS_PROXY if your network has a proxy"
+  ],
+  [
+    /CERT|^UNABLE_TO_/,
+    "Your network may open the encryption: add its certificate to the system, or name its file in NODE_EXTRA_CA_CERTS"
+  ]
+];
+var nodeReason = (cause) => {
+  let inner = cause instanceof Error && cause.cause instanceof Error ? cause.cause : cause;
+  if (inner instanceof AggregateError && !inner.message)
+    inner = inner.errors[0];
+  if (!(inner instanceof Error))
+    return ".";
+  const { code: code2 } = inner;
+  const reason = inner.message.trim() || (isText3(code2) ? code2 : "");
+  const advice = isText3(code2) ? ADVICE.find(([codes]) => codes.test(code2))?.[1] : void 0;
+  return `${reason && `: ${reason}`}${advice ? `. ${advice}.` : reason ? "" : "."}`;
+};
+var isText3 = (value) => typeof value === "string";
 var denoFetch = async (url, init) => {
   const response = await fetch(url, init);
   const encoding = response.headers.get("content-encoding");
@@ -1238,24 +1327,314 @@ var sendWithNode = () => {
     runtime.fetch = inDeno() ? denoFetch : nodeFetch;
 };
 
+// node_modules/@novitora/sdk/dist/esm/report.js
+var DOTTED = /^[\w.:[\]-]+$/;
+var FORMS = {
+  call: /^[A-Z_-]+ [\w{}/-]+$/,
+  tool: /^[\w{}-]+$/,
+  host: DOTTED,
+  request_id: DOTTED,
+  version: DOTTED,
+  runtime: /^[\x20-\x7e]+$/
+};
+var SECRET = /(nvt|whsec)_/i;
+var WORDS = /^(v1|account|batches|deliveries|files|fonts|formats|jobs|passes|tools|webhooks|webhook-(public-keys|secret)|import|start-upload|content|cancel|outputs|resend|rotate-secret|test)$/;
+var nameOf = ([method = "", path2 = ""]) => {
+  if (!path2)
+    return `${method} ${method === "GET" ? "{result}" : "{upload}"}`;
+  const parts = path2.replace(/[?#].*/, "").split("/");
+  const starts = (at2) => parts[at2 - 1] === "batches" && method === "POST" && at2 === parts.length - 1;
+  const isTool = (at2) => (parts[at2 - 1] === "tools" || starts(at2)) && /^[a-z0-9-]+$/.test(parts[at2] ?? "");
+  return `${method} ${parts.map((part, at2) => !part || WORDS.test(part) || isTool(at2) ? part : "{id}").join("/")}`;
+};
+var onlyKnown = (list2, fields) => {
+  const known = {};
+  for (const name of list2.split(" ")) {
+    const value = fields[name];
+    if (typeof value === "number") {
+      if (Number.isFinite(value))
+        known[name] = Math.round(value);
+    } else if (typeof value === "string" && value.length <= 255 && !SECRET.test(value)) {
+      if ((FORMS[name] ?? /^[\w-]+$/).test(value))
+        known[name] = value;
+    }
+  }
+  return known;
+};
+var classOf = (error) => error instanceof Error ? error.name : typeof error;
+
+// node_modules/@novitora/sdk/dist/esm/wait.js
+var HOLD_SECONDS = 25;
+var GRACE_MS = 1e4;
+var JOB_ENDS = ["succeeded", "failed", "canceled"];
+var BATCH_ENDS = ["finished", "canceled"];
+var hasEnded = ({ id, status }) => {
+  const kind = String(id).split("_")[0];
+  return kind !== "batch" && JOB_ENDS.includes(status) || kind !== "job" && BATCH_ENDS.includes(status);
+};
+var JOB = {
+  kind: "jobs",
+  note: (error, job) => {
+    error.job ??= job;
+  }
+};
+var BATCH = {
+  kind: "batches",
+  note: (error, batch) => {
+    error.batch ??= batch;
+  }
+};
+var waitFor = (client, kind, first, options, until, id = first?.id) => {
+  const work2 = () => askUntil(client, kind, first, options, until, id);
+  return first && (hasEnded(first) || until <= now2()) ? work2() : client.calls.follow("wait", work2);
+};
+var askUntil = async (client, { kind, note }, first, options, until, id) => {
+  const { maxWait: _, onUpdate, idempotencyKey: __, ...plain3 } = options;
+  checkRequestOptions(plain3);
+  const path2 = `/v1/${kind}/${segment(id)}`;
+  let thing = first?.status ? first : void 0;
+  let heard = now2();
+  let failed = 0;
+  let holds2 = true;
+  let watch;
+  let failure;
+  try {
+    while (!thing || !hasEnded(thing)) {
+      const asked = now2();
+      const left = until - asked;
+      if (thing && left < 1)
+        return thing;
+      const hold = holds2 ? Math.max(0, Math.min(HOLD_SECONDS, Math.floor(left / 1e3) - 1)) : 0;
+      const limit = Math.min(hold * 1e3 + GRACE_MS, left);
+      let pause = 0;
+      watch ??= new Watch(plain3);
+      const own = watch;
+      try {
+        thing = await client.send(
+          {
+            method: "GET",
+            path: path2,
+            ...hold > 0 ? { query: { wait: hold } } : {},
+            attempt: failed + 1,
+            isStep: true,
+            watch
+          },
+          // Sent once: the repeats are counted here. A job that nobody has read yet is read once in any case.
+          { ...plain3, retries: false, timeout: thing ? limit : Math.max(limit, GRACE_MS) },
+          async (response) => {
+            pause = Math.min(retryAfterSeconds(response.headers) ?? 0, LONGEST_PAUSE_SECONDS) * 1e3;
+            return await client.readObject(response);
+          }
+        );
+        own.end();
+        watch = void 0;
+        heard = now2();
+        failed = 0;
+      } catch (error) {
+        failure = error;
+        if (thing && limit === left && error instanceof APITimeoutError)
+          return thing;
+        const answer = error instanceof APIError ? error : void 0;
+        const isBreak2 = answer ? answer.retryable : error instanceof APIConnectionError;
+        if (!isBreak2 || !client.repeats(plain3))
+          throw error;
+        if (!answer)
+          holds2 = false;
+        failed++;
+        pause = pauseBefore(failed, answer?.headers) ?? answer?.retryAfter * 1e3;
+        const isOpen = until === Number.POSITIVE_INFINITY;
+        if ((isOpen || !thing) && now2() + pause >= (isOpen ? heard + PATIENCE_MS : until))
+          throw error;
+        const rest2 = Math.max(0, until - now2());
+        if (thing && pause >= rest2) {
+          own.end(error);
+          await sleep(rest2, options.signal);
+          return thing;
+        }
+        own.again(error, pause);
+        await sleep(pause, options.signal);
+        continue;
+      }
+      workOf(plain3)?.status(thing);
+      onUpdate?.(thing);
+      if (hasEnded(thing))
+        break;
+      const rest = Math.max(pause, 1e3 - (now2() - asked));
+      await sleep(Math.min(Math.max(0, rest), Math.max(0, until - now2())), options.signal);
+    }
+  } catch (error) {
+    failure = error;
+    if (error instanceof NovitoraError)
+      note(error, thing ?? { id });
+    throw error;
+  } finally {
+    watch?.end(failure);
+  }
+  return thing;
+};
+var now2 = () => performance.now();
+var deadline = (maxWait) => {
+  if (maxWait === void 0)
+    return Number.POSITIVE_INFINITY;
+  if (typeof maxWait !== "number" || !(maxWait >= 0))
+    throw new NovitoraError("maxWait is a number of milliseconds, 0 or more.");
+  return now2() + maxWait;
+};
+var secondsLeft = (until) => Math.max(0, Math.floor((until - now2()) / 1e3));
+
+// node_modules/@novitora/sdk/dist/esm/events.js
+var FIELDS = {
+  run: "tool state job_id batch_id error code ms",
+  call: "call call_id host status attempts ms request_id error code",
+  retry: "call call_id host attempt reason wait_ms status request_id ms",
+  progress: "what bytes of file_id",
+  job: "job_id batch_id status"
+};
+var LEAST_STEP = 1024 * 1024;
+var now3 = () => performance.now();
+var runs = 0;
+var calls = 0;
+var idOf = (thing) => thing ? { [`${thing.id}`.startsWith("batch_") ? "batch_id" : "job_id"]: thing.id } : {};
+var reasonOf = (error) => {
+  if (error instanceof APITimeoutError)
+    return "timeout";
+  if (!(error instanceof APIError))
+    return "connection_lost";
+  return error.status === 429 ? "rate_limited" : didNothing(error.status) ? "unavailable" : "server_error";
+};
+var hostOf = (url) => {
+  if (!url)
+    return "";
+  const { host, port, protocol } = new URL(url);
+  return protocol === "http:" && !port ? `${host}:80` : host;
+};
+var Work = class {
+  #tell;
+  #ids = /* @__PURE__ */ new WeakMap();
+  #bytes = /* @__PURE__ */ new Map();
+  #status = "";
+  constructor(tell) {
+    const run2 = ++runs;
+    let isOver = false;
+    this.#tell = (type2, fields) => {
+      if (isOver)
+        return;
+      isOver = type2 === "run" && fields.state !== "started";
+      tell(type2, run2, fields);
+    };
+  }
+  async run(name, work2) {
+    const began = now3();
+    const tool2 = /^[a-z0-9-]+$/.test(name) ? name : "{id}";
+    this.#tell("run", { tool: tool2, state: "started" });
+    try {
+      const thing = await work2();
+      const state = hasEnded(thing) ? thing.status : "unfinished";
+      this.#tell("run", { tool: tool2, state, ...idOf(thing), ms: now3() - began });
+      return thing;
+    } catch (error) {
+      const { code: code2, job, batch } = error ?? {};
+      const state = error instanceof JobFailedError ? error.job.status : error instanceof AbortError ? "stopped" : "failed";
+      const fields = { tool: tool2, state, ...idOf(job ?? batch), error: classOf(error), code: code2, ms: now3() - began };
+      this.#tell("run", fields);
+      throw error;
+    }
+  }
+  /** Told only when it is another status than before: a job is read every few seconds. */
+  status(thing) {
+    const status = `${thing.id} ${thing.status}`;
+    if (status === this.#status)
+      return;
+    this.#status = status;
+    this.#tell("job", { ...idOf(thing), status: thing.status });
+  }
+  #about(watch) {
+    const id = this.#ids.get(watch) ?? ++calls;
+    this.#ids.set(watch, id);
+    return { call: nameOf(watch.to), call_id: id, host: hostOf(watch.to[2]) };
+  }
+  retry(watch, error, pause, ms) {
+    const { status, requestId } = error ?? {};
+    const known = {
+      attempt: watch.attempts + 1,
+      reason: reasonOf(error),
+      wait_ms: pause,
+      status,
+      request_id: requestId,
+      ms
+    };
+    this.#tell("retry", { ...this.#about(watch), ...known });
+  }
+  call(watch, error) {
+    const answer = error ? void 0 : watch.answer;
+    const { status, code: code2, requestId } = error ?? {};
+    this.#tell("call", {
+      ...this.#about(watch),
+      attempts: watch.attempts,
+      ms: watch.ms,
+      status: answer?.status ?? status,
+      request_id: answer ? requestIdOf(answer.headers) : requestId,
+      error: error ? classOf(error) : void 0,
+      code: code2
+    });
+  }
+  /** Not told when that is hardly more than the last time. The end is told in any case. */
+  progress(what, bytes3, of, fileId = "", isEnd = bytes3 === of) {
+    const last2 = this.#bytes.get(fileId);
+    const step = what === "upload" ? 1 : Math.max(LEAST_STEP, (of ?? 0) / 20);
+    if (last2 !== void 0 && (bytes3 <= last2 || bytes3 < last2 + step && !isEnd))
+      return;
+    this.#bytes.set(fileId, bytes3);
+    this.#tell("progress", { what, bytes: bytes3, of, file_id: fileId });
+  }
+};
+var openEvents = (...wanted) => {
+  const listeners = wanted.filter((one) => one !== void 0);
+  if (listeners.length === 0)
+    return void 0;
+  let hasThrown = false;
+  const warn2 = (error) => {
+    if (hasThrown)
+      return;
+    hasThrown = true;
+    console.warn(`Novitora: your onEvent function threw (${classOf(error)}). The work goes on. This is said once.`);
+  };
+  return () => new Work((type2, run2, fields) => {
+    for (const listener of listeners) {
+      const event = { type: type2, run: run2, ...onlyKnown(FIELDS[type2], fields) };
+      new Promise((resolve9) => resolve9(listener(event))).catch(warn2);
+    }
+  });
+};
+
+// node_modules/@novitora/sdk/dist/esm/node-log.js
+var print = ({ type: type2, run: run2, ...fields }) => {
+  const facts = Object.entries(fields).map(([name, value]) => `${name}=${/ /.test(`${value}`) ? `"${value}"` : value}`);
+  console.error([(/* @__PURE__ */ new Date()).toISOString(), "novitora", `run=${run2}`, type2, ...facts].join(" "));
+};
+var nodeEvents = (onEvent) => openEvents(env("NOVITORA_LOG")?.toLowerCase() === "debug" ? print : void 0, onEvent);
+
 // node_modules/@novitora/sdk/dist/esm/pages.js
 var Pages = class {
   #load;
+  #begin;
   constructor(client, call2, options) {
-    this.#load = async (cursor) => {
+    this.#load = async (cursor, own = options) => {
       const query = cursor === void 0 ? call2.query : { ...call2.query, cursor };
-      const page = await client.json({ ...call2, query }, options);
+      const page = await client.json({ ...call2, query }, own);
       if (!Array.isArray(page.data))
         throw new NovitoraError("This came instead of a list: an answer without `data`.");
       return page;
     };
+    this.#begin = () => client.asOne(options);
   }
   // biome-ignore lint/suspicious/noThenProperty: a list is awaited for its first page, on purpose.
   then(resolve9, reject) {
     return this.#load().then(resolve9, reject);
   }
   async *[Symbol.asyncIterator]() {
-    let page = await this.#load();
+    const own = this.#begin();
+    let page = await this.#load(void 0, own);
     const seen = /* @__PURE__ */ new Set();
     for (; ; ) {
       yield* page.data;
@@ -1264,7 +1643,7 @@ var Pages = class {
       if (seen.has(page.next_cursor))
         throw new NovitoraError("The list leads to the same page again.");
       seen.add(page.next_cursor);
-      page = await this.#load(page.next_cursor);
+      page = await this.#load(page.next_cursor, own);
     }
   }
 };
@@ -1463,100 +1842,6 @@ var Fonts = class {
   }
 };
 
-// node_modules/@novitora/sdk/dist/esm/wait.js
-var HOLD_SECONDS = 25;
-var GRACE_MS = 1e4;
-var JOB_ENDS = ["succeeded", "failed", "canceled"];
-var BATCH_ENDS = ["finished", "canceled"];
-var hasEnded = ({ id, status }) => {
-  const kind = String(id).split("_")[0];
-  return kind !== "batch" && JOB_ENDS.includes(status) || kind !== "job" && BATCH_ENDS.includes(status);
-};
-var JOB = {
-  kind: "jobs",
-  note: (error, job) => {
-    error.job ??= job;
-  }
-};
-var BATCH = {
-  kind: "batches",
-  note: (error, batch) => {
-    error.batch ??= batch;
-  }
-};
-var waitFor = (client, kind, first, options, until, id = first?.id) => {
-  const work2 = () => askUntil(client, kind, first, options, until, id);
-  return first && (hasEnded(first) || until <= now()) ? work2() : client.calls.follow("wait", work2);
-};
-var askUntil = async (client, { kind, note }, first, options, until, id) => {
-  const { maxWait: _, onUpdate, idempotencyKey: __, ...plain3 } = options;
-  checkRequestOptions(plain3);
-  const path2 = `/v1/${kind}/${segment(id)}`;
-  let thing = first?.status ? first : void 0;
-  let heard = now();
-  let failed = 0;
-  let holds2 = true;
-  try {
-    while (!thing || !hasEnded(thing)) {
-      const asked = now();
-      const left = until - asked;
-      if (thing && left <= 0)
-        return thing;
-      const hold = holds2 ? Math.max(0, Math.min(HOLD_SECONDS, Math.floor(left / 1e3) - 1)) : 0;
-      const limit = Math.min(hold * 1e3 + GRACE_MS, left);
-      let pause = 0;
-      try {
-        thing = await client.send(
-          { method: "GET", path: path2, ...hold > 0 ? { query: { wait: hold } } : {}, attempt: failed + 1, isStep: true },
-          // Sent once: the repeats are counted here. A job that nobody has read yet is read once in any case.
-          { ...plain3, retries: false, timeout: thing ? limit : Math.max(limit, GRACE_MS) },
-          async (response) => {
-            pause = Math.min(retryAfterSeconds(response.headers) ?? 0, LONGEST_PAUSE_SECONDS) * 1e3;
-            return await client.readObject(response);
-          }
-        );
-        heard = now();
-        failed = 0;
-      } catch (error) {
-        if (thing && limit === left && error instanceof APITimeoutError)
-          return thing;
-        const answer = error instanceof APIError ? error : void 0;
-        const isBreak2 = answer ? answer.retryable : error instanceof APIConnectionError;
-        if (!isBreak2 || !client.repeats(plain3))
-          throw error;
-        if (!answer)
-          holds2 = false;
-        failed++;
-        pause = pauseBefore(failed, answer?.headers) ?? answer?.retryAfter * 1e3;
-        const isOpen = until === Number.POSITIVE_INFINITY;
-        if ((isOpen || !thing) && now() + pause >= (isOpen ? heard + PATIENCE_MS : until))
-          throw error;
-        await sleep(Math.min(pause, Math.max(0, until - now())), options.signal);
-        continue;
-      }
-      onUpdate?.(thing);
-      if (hasEnded(thing))
-        break;
-      const rest = Math.max(pause, 1e3 - (now() - asked));
-      await sleep(Math.min(Math.max(0, rest), Math.max(0, until - now())), options.signal);
-    }
-  } catch (error) {
-    if (error instanceof NovitoraError)
-      note(error, thing ?? { id });
-    throw error;
-  }
-  return thing;
-};
-var now = () => performance.now();
-var deadline = (maxWait) => {
-  if (maxWait === void 0)
-    return Number.POSITIVE_INFINITY;
-  if (typeof maxWait !== "number" || !(maxWait >= 0))
-    throw new NovitoraError("maxWait is a number of milliseconds, 0 or more.");
-  return now() + maxWait;
-};
-var secondsLeft = (until) => Math.max(0, Math.floor((until - now()) / 1e3));
-
 // node_modules/@novitora/sdk/dist/esm/batches.js
 var BatchesWithRun = class extends Batches {
   #client;
@@ -1567,11 +1852,14 @@ var BatchesWithRun = class extends Batches {
     this.#uploads = uploads;
   }
   async run(tool2, input2, options = {}) {
-    const { maxWait, onUpdate, ...plain3 } = options;
-    const until = deadline(maxWait);
-    const batch = await this.#start(tool2, input2, plain3);
-    onUpdate?.(batch);
-    return waitFor(this.#client, BATCH, batch, options, until);
+    const until = deadline(options.maxWait);
+    const own = this.#client.asOne(options);
+    return asRun(tool2, own, async () => {
+      const { maxWait: _, onUpdate, ...plain3 } = own;
+      const batch = await this.#start(tool2, input2, plain3);
+      onUpdate?.(batch);
+      return waitFor(this.#client, BATCH, batch, own, until);
+    });
   }
   start(tool2, input2, options = {}) {
     return this.#start(tool2, input2, options);
@@ -1579,17 +1867,21 @@ var BatchesWithRun = class extends Batches {
   /** Waits for a batch, given as it is or by its id, also from another program. The same rules as `run()`. */
   async wait(batch, options = {}) {
     const until = deadline(options.maxWait);
-    return typeof batch === "string" ? waitFor(this.#client, BATCH, void 0, options, until, batch) : waitFor(this.#client, BATCH, batch, options, until);
+    const own = this.#client.asOne(options);
+    return typeof batch === "string" ? waitFor(this.#client, BATCH, void 0, own, until, batch) : waitFor(this.#client, BATCH, batch, own, until);
   }
   async #start(tool2, input2, options) {
     if (typeof input2 !== "object" || input2 === null || Array.isArray(input2))
       throw new NovitoraError("The second value is an object with `files` and the tool's options, or with `jobs`.");
     const path2 = `/v1/batches/${segment(tool2)}`;
     const key = repeatKeyOf(options);
+    const own = this.#client.asOne(options);
     return keyed(key, async () => {
-      const json = await prepareBatch(this.#client, input2, key, uploadLimiter(this.#uploads), options);
+      const json = await prepareBatch(this.#client, input2, key, uploadLimiter(this.#uploads), own);
       const call2 = { method: "POST", path: path2, takesKey: true, json, patient: true };
-      return this.#client.json(call2, { ...options, idempotencyKey: key });
+      const batch = await this.#client.json(call2, { ...own, idempotencyKey: key });
+      workOf(own)?.status(batch);
+      return batch;
     });
   }
 };
@@ -1674,7 +1966,8 @@ var placeOf = async (client, source, options, origin) => {
   return { call: call2, file: file2 };
 };
 var notTheResult = (why) => new NovitoraError(`This is not the result: ${why}.`);
-var about = ({ thing }, error) => {
+var about = ({ thing, watch }, error) => {
+  watch?.end(error);
   const kind = /^(job|batch)_/.exec(thing?.id)?.[1];
   if (kind && error instanceof NovitoraError && !error[kind])
     Object.defineProperty(error, kind, { value: thing, enumerable: false });
@@ -1692,7 +1985,9 @@ var download = async (client, source, options) => {
 };
 var begin = async (client, source, options, origin, end) => {
   const { call: call2, file: file2 } = await placeOf(client, source, options, origin);
-  const plain3 = { ...call2, isStep: true, headers: { "accept-encoding": "identity" } };
+  const watch = new Watch(options);
+  origin.watch = watch;
+  const plain3 = { ...call2, watch, isStep: true, headers: { "accept-encoding": "identity" } };
   const ask2 = (from, mark, own = options, attempt = 1) => client.send(from === 0 ? { ...plain3, attempt } : {
     ...plain3,
     attempt,
@@ -1758,6 +2053,8 @@ var begin = async (client, source, options, origin, end) => {
   };
   const first = await ask2(0, null);
   await take(first);
+  const tell = (isEnd) => workOf(options)?.progress("download", received, size, "", isEnd);
+  tell();
   const askAgain = async (cause) => {
     for (let last3 = cause; ; ) {
       if (options.signal?.aborted)
@@ -1768,6 +2065,7 @@ var begin = async (client, source, options, origin, end) => {
       if (lost || tried >= TRIES || pause === void 0) {
         throw last3 instanceof NovitoraError ? last3 : new APIConnectionError("The download broke off.", { cause: last3 });
       }
+      watch.again(last3, pause);
       await sleep(pause, options.signal);
       tried++;
       try {
@@ -1817,6 +2115,7 @@ var begin = async (client, source, options, origin, end) => {
             last2.shift();
           }
         }
+        tell();
         return bytes3;
       } catch (cause) {
         await reader?.cancel().catch(() => {
@@ -1837,10 +2136,13 @@ var begin = async (client, source, options, origin, end) => {
       });
       if (bytes3)
         return controller.enqueue(bytes3);
+      tell(true);
+      watch.end();
       end();
       controller.close();
     },
     async cancel(reason) {
+      watch.end(new AbortError());
       end(new AbortError());
       await reader?.cancel(reason);
     }
@@ -1865,7 +2167,8 @@ var FilesWithUpload = class extends Files {
   async upload(file2, options = {}) {
     const key = repeatKeyOf(options);
     const opened2 = await openFile(file2, "file");
-    return keyed(key, () => sendFile(this.#client, opened2, key, uploadLimiter(this.#uploads), options));
+    const own = this.#client.asOne(options);
+    return keyed(key, () => sendFile(this.#client, opened2, key, uploadLimiter(this.#uploads), own));
   }
 };
 var FontsWithAdd = class extends Fonts {
@@ -1883,9 +2186,10 @@ var FontsWithAdd = class extends Fonts {
   async add(input2, options = {}) {
     const key = repeatKeyOf(options);
     return keyed(key, async () => {
-      const body = await prepareInput(this.#client, input2, key, uploadLimiter(this.#uploads), options);
+      const own = this.#client.asOne(options);
+      const body = await prepareInput(this.#client, input2, key, uploadLimiter(this.#uploads), own);
       const call2 = { method: "POST", path: "/v1/fonts", takesKey: true, ...carried(body) };
-      return this.#client.json(call2, { ...options, idempotencyKey: key });
+      return this.#client.json(call2, { ...own, idempotencyKey: key });
     });
   }
 };
@@ -1921,11 +2225,14 @@ var Novitora = class {
     return this.#client.baseURL;
   }
   async run(tool2, input2, options = {}) {
-    const { maxWait, onUpdate, ...plain3 } = options;
-    const until = deadline(maxWait);
-    const job = await this.#start(tool2, input2, plain3, until);
-    onUpdate?.(job);
-    return this.#wait(job, options, until);
+    const until = deadline(options.maxWait);
+    const own = this.#client.asOne(options);
+    return asRun(tool2, own, async () => {
+      const { maxWait: _, onUpdate, ...plain3 } = own;
+      const job = await this.#start(tool2, input2, plain3, until);
+      onUpdate?.(job);
+      return this.#wait(job, own, until);
+    });
   }
   start(tool2, input2, options = {}) {
     return this.#start(tool2, input2, options);
@@ -1937,14 +2244,14 @@ var Novitora = class {
     const id = typeof job === "string" ? job : job?.id;
     if (typeof id !== "string")
       throw new NovitoraError("wait() takes a job, or its id.");
-    return await this.#wait(known, options, until, id);
+    return await this.#wait(known, this.#client.asOne(options), until, id);
   }
   /**
    * Fetches a result: of a job (a ZIP when it made several files), of a batch (a ZIP) or one file. It uses the link, or the API itself
    * when there is none, and goes on where it stopped when the connection breaks.
    */
-  download(source, options = {}) {
-    return download(this.#client, source, options);
+  async download(source, options = {}) {
+    return download(this.#client, source, this.#client.asOne(options));
   }
   /** Any call of the API, also one that is newer than this library. */
   request(method, path2, call2 = {}, options = {}) {
@@ -1963,13 +2270,14 @@ var Novitora = class {
     }, options);
   }
   /** With `until`, the answer may wait for the end of the job, as long as there is time. */
-  async #start(tool2, input2, options, until = now()) {
+  async #start(tool2, input2, options, until = now2()) {
     if (typeof input2 !== "object" || input2 === null)
       throw new NovitoraError("The second value is an object with the tool's fields.");
     const path2 = `/v1/tools/${segment(tool2)}`;
     const key = repeatKeyOf(options);
+    const own = this.#client.asOne(options);
     return keyed(key, async () => {
-      const body = await prepareInput(this.#client, input2, key, uploadLimiter(this.#uploads), options);
+      const body = await prepareInput(this.#client, input2, key, uploadLimiter(this.#uploads), own);
       const hold = Math.min(HOLD_SECONDS, secondsLeft(until));
       const call2 = {
         method: "POST",
@@ -1978,7 +2286,9 @@ var Novitora = class {
         ...carried(body),
         ...hold > 0 ? { query: { wait: hold }, hold } : {}
       };
-      return this.#client.json(call2, { ...options, idempotencyKey: key });
+      const job = await this.#client.json(call2, { ...own, idempotencyKey: key });
+      workOf(own)?.status(job);
+      return job;
     });
   }
   async #wait(first, options, until, id) {
@@ -1991,6 +2301,8 @@ var Novitora = class {
 
 // node_modules/@novitora/sdk/dist/esm/node.js
 sendWithNode();
+runtime.events = nodeEvents;
+runtime.reason = nodeReason;
 var FOUR_GIB = 2 ** 32;
 var WHY = {
   ENOENT: "it is not there",
@@ -2053,8 +2365,8 @@ var piecesOf = (path2, { size, mtimeMs }) => ({
           pieces.push(new Blob([bytes3.subarray(0, bytesRead)]));
           at2 += bytesRead;
         }
-        const now2 = await file2.stat();
-        if (now2.size !== size || now2.mtimeMs !== mtimeMs)
+        const now4 = await file2.stat();
+        if (now4.size !== size || now4.mtimeMs !== mtimeMs)
           throw new NovitoraError(`${JSON.stringify(path2)} was changed while it was being sent.`);
         return new Blob(pieces);
       } finally {
@@ -4006,12 +4318,12 @@ var duration = (ms) => {
   const hours = Math.round(minutes / 60);
   return hours < 48 ? `about ${plural(hours, "hour")}` : `about ${plural(Math.round(hours / 24), "day")}`;
 };
-var moment = (time, now2 = Date.now()) => {
+var moment = (time, now4 = Date.now()) => {
   const pad2 = (value) => String(value).padStart(2, "0");
   const day = (one) => `${one.getFullYear()}-${pad2(one.getMonth() + 1)}-${pad2(one.getDate())}`;
   const then = new Date(time);
   const clock = `${pad2(then.getHours())}:${pad2(then.getMinutes())}`;
-  return day(then) === day(new Date(now2)) ? clock : `${day(then)} ${clock}`;
+  return day(then) === day(new Date(now4)) ? clock : `${day(then)} ${clock}`;
 };
 var mostOf = ({ credits, extra_credits, unit, unit_size }, maxRunSeconds) => {
   if (!extra_credits) return credits;
@@ -5642,7 +5954,7 @@ var planTasks = async (tool2, fields, texts, flags, {
   const isOneOf = first !== void 0 && tool2.needs_one_of.includes(first.name);
   const others2 = isOneOf ? tool2.needs_one_of.filter((name) => !isFile2(tool2, name)) : [];
   const instead = others2.map((name) => fields[name]).filter((value) => !isEmpty(value));
-  const isText3 = instead.length > 0 && !instead.some((value) => /^\s*https?:\/\/\S+\s*$/i.test(String(value)));
+  const isText4 = instead.length > 0 && !instead.some((value) => /^\s*https?:\/\/\S+\s*$/i.test(String(value)));
   if (first && texts.length === 0 && instead.length === 0 && (isOneOf || first.min_files > 0)) {
     const or = others2.map((name) => ` Or give --option ${name}=….`).join("");
     throw new UsageError(`Say which files: paths, patterns, a folder or https:// links.${or}`);
@@ -5774,7 +6086,7 @@ var planTasks = async (tool2, fields, texts, flags, {
         overwrite: flags.overwrite === true,
         ...out.pipe ? { pipe: true } : {}
       };
-      const hasLink = own.length > 0 ? !own.every((one) => one.fixed) : !isText3;
+      const hasLink = own.length > 0 ? !own.every((one) => one.fixed) : !isText4;
       const isKnown = savesFiles && !out.pipe && (out.file || name && fields.to);
       return {
         files: [...files.map((one) => [main?.name, one]), ...beside],
@@ -5829,9 +6141,9 @@ var DRAW_EVERY_MS = 250;
 var CLEAR = "\r\x1B[2K";
 var ENOUGH_TO_GUESS = 5;
 var Progress = class {
-  constructor(screen, now2 = () => performance.now()) {
+  constructor(screen, now4 = () => performance.now()) {
     this.screen = screen;
-    this.now = now2;
+    this.now = now4;
   }
   screen;
   now;
@@ -5843,6 +6155,8 @@ var Progress = class {
   /** What it does while nothing runs, such as looking for new files. */
   idle = "";
   jobs = 0;
+  /** The requests that went wrong and are tried again. */
+  repeats = /* @__PURE__ */ new Set();
   isResting = false;
   /** Time in which something was at work: not while it waits for files, for a limit or for the network. */
   worked = 0;
@@ -5861,9 +6175,9 @@ var Progress = class {
     this.jobs = jobs;
   }
   count() {
-    const now2 = this.now();
-    if (this.jobs > 0 && !this.isResting) this.worked += now2 - this.counted;
-    this.counted = now2;
+    const now4 = this.now();
+    if (this.jobs > 0 && !this.isResting) this.worked += now4 - this.counted;
+    this.counted = now4;
   }
   /** A run of one file says nothing: it is done, or it is not. */
   start() {
@@ -5877,6 +6191,11 @@ var Progress = class {
     this.timer = void 0;
     this.clear();
   }
+  /** What the library says about its work. */
+  hear(event) {
+    if (event.type === "retry") this.repeats.add(event.call_id);
+    else if (event.type === "call") this.repeats.delete(event.call_id);
+  }
   rest(isResting) {
     this.count();
     this.isResting = isResting;
@@ -5887,6 +6206,7 @@ var Progress = class {
     if (this.failed > 0) parts.push(`${count(this.failed)} failed`);
     if (left <= 0 && this.idle) return [...parts, this.idle].join("   ");
     parts.push(`${count(this.running)} running`);
+    if (this.repeats.size > 0) parts.push(`${count(this.repeats.size)} trying again`);
     const ended = this.done + this.failed;
     this.count();
     if (!this.isResting && ended >= ENOUGH_TO_GUESS && left > 0)
@@ -5930,7 +6250,7 @@ var ownerOf = async (path2) => {
     return void 0;
   }
 };
-var runs = (pid) => {
+var runs2 = (pid) => {
   try {
     process.kill(pid, 0);
     return true;
@@ -5943,16 +6263,16 @@ var markOf = async (path2) => {
   const owner = await ownerOf(path2);
   return touched === void 0 ? void 0 : { owner, text: `${owner?.id} ${touched}` };
 };
-var runsHere = ({ owner }) => owner && owner.host === hostname() ? runs(owner.pid) : void 0;
+var runsHere = ({ owner }) => owner && owner.host === hostname() ? runs2(owner.pid) : void 0;
 var removeSame = async (path2, mark) => {
   if ((await markOf(path2))?.text === mark?.text) await rm22(path2, { force: true });
 };
 var stateOf = async (path2, mark, signal, look) => {
   if (mark && runsHere(mark) === false) return "dead";
   for (let waited = 0; waited < DEAD_AFTER_MS; waited += look) {
-    const now2 = await markOf(path2);
-    if (!now2) return "gone";
-    if (now2.text !== mark?.text) return "alive";
+    const now4 = await markOf(path2);
+    if (!now4) return "gone";
+    if (now4.text !== mark?.text) return "alive";
     await sleep2(look, void 0, { signal });
   }
   return "dead";
@@ -5991,8 +6311,8 @@ var lock = async (path2, signal, look = 500) => {
     if (state === "dead") await clear(path2, mark);
   }
   const beat = setInterval(async () => {
-    const now2 = /* @__PURE__ */ new Date();
-    if (await isOwn()) await utimes(path2, now2, now2).catch(() => {
+    const now4 = /* @__PURE__ */ new Date();
+    if (await isOwn()) await utimes(path2, now4, now4).catch(() => {
     });
   }, BEAT_MS);
   beat.unref();
@@ -6038,7 +6358,7 @@ var endOf22 = async (path2) => {
     await file2.close();
   }
 };
-var workOf = ({ tool: tool2, options, inputs }) => JSON.stringify([tool2, options, ...inputs.map(({ field, name, sha256: sha25622 }) => [field ?? "", name, sha25622])]);
+var workOf2 = ({ tool: tool2, options, inputs }) => JSON.stringify([tool2, options, ...inputs.map(({ field, name, sha256: sha25622 }) => [field ?? "", name, sha25622])]);
 var placeOf2 = ({ inputs }) => keyOf(inputs.map(({ path: path2 }) => path2).join("\n"));
 var withoutLinks = (what) => JSON.parse(
   JSON.stringify(what),
@@ -6127,7 +6447,7 @@ var RunRecord = class _RunRecord {
   }
   keep(line) {
     if (line.status !== "succeeded") return;
-    const work2 = workOf(line);
+    const work2 = workOf2(line);
     const places = this.done.get(work2) ?? /* @__PURE__ */ new Map();
     places.set(placeOf2(line), line);
     this.done.set(work2, places);
@@ -6145,7 +6465,7 @@ var RunRecord = class _RunRecord {
       used2.add(line);
       return line;
     };
-    const found = asked.map((one) => one && take(this.done.get(workOf(one))?.get(placeOf2(one))));
+    const found = asked.map((one) => one && take(this.done.get(workOf2(one))?.get(placeOf2(one))));
     if (!this.path) return found;
     const looks = /* @__PURE__ */ new Map();
     const look = async ({ inputs }) => {
@@ -6159,7 +6479,7 @@ var RunRecord = class _RunRecord {
     };
     for (const [at2, one] of asked.entries()) {
       if (found[at2] || !one) continue;
-      for (const other of this.done.get(workOf(one))?.values() ?? [])
+      for (const other of this.done.get(workOf2(one))?.values() ?? [])
         if (!used2.has(other) && (isAnywhere || await isMoved(other))) {
           found[at2] = take(other);
           break;
@@ -6208,16 +6528,16 @@ var Settling = class {
   /** Those that are ready now. `isBusy`: a file whose job still runs waits for its end. */
   async ready(sources, isBusy2) {
     const infos = await Promise.all(sources.map(({ path: path2 }) => infoOf(path2)));
-    const now2 = performance.now();
+    const now4 = performance.now();
     const ready = sources.filter(({ path: path2 = "" }, at2) => {
       const info = infos[at2];
       if (!info) return false;
       const { size, mtimeMs: changed } = info;
       let one = this.seen.get(path2);
-      if (one?.size !== size || one.changed !== changed) one = { size, changed, since: now2, isTaken: false };
+      if (one?.size !== size || one.changed !== changed) one = { size, changed, since: now4, isTaken: false };
       this.seen.delete(path2);
       this.seen.set(path2, one);
-      if (one.isTaken || size === 0 || now2 - one.since < this.still || isBusy2(path2)) return false;
+      if (one.isTaken || size === 0 || now4 - one.since < this.still || isBusy2(path2)) return false;
       one.isTaken = true;
       return true;
     });
@@ -6349,7 +6669,9 @@ var checkFlags = (flags, texts) => {
 };
 var runTool = async (name, texts, flags, context) => {
   const { client, cwd, signal } = context;
-  const progress = new Progress(context.io);
+  const isLogged = context.env.NOVITORA_LOG?.trim().toLowerCase() === "debug";
+  const progress = new Progress(isLogged ? { ...context.io, width: () => void 0 } : context.io);
+  context.hear = (event) => progress.hear(event);
   const io = progress.around(context.io);
   const said = /* @__PURE__ */ new Set();
   const warn2 = (text) => {
@@ -10495,8 +10817,8 @@ var SIGNS = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 var newId = (kind) => `${kind}_${Array.from({ length: 18 }, () => SIGNS[randomInt(SIGNS.length)]).join("")}`;
 var LINK = "https://novitora.com/samples/offer.pdf";
 var SIZE = 36928;
-var sampleEvent = (type2, { code: code2, isLate, now: now2 }) => {
-  const end = now2 - (isLate ? DAY_MS2 + 6e4 : 0);
+var sampleEvent = (type2, { code: code2, isLate, now: now4 }) => {
+  const end = now4 - (isLate ? DAY_MS2 + 6e4 : 0);
   const time = (seconds2) => `${new Date(end + seconds2 * 1e3).toISOString().slice(0, 19)}Z`;
   const [kind, word] = type2 === TEST_EVENT ? ["job", "succeeded"] : type2.split(".");
   const id = newId(kind);
@@ -10629,12 +10951,12 @@ var namesOf = (client, env3, signal) => {
 };
 var flagOf = (command, word) => command.options.find(({ long, short }) => long === word || short === word);
 var takesValue = (option) => option?.required === true || option?.optional === true;
-var nameOf = (option) => option.long?.replace(/^--/, "") ?? "";
+var nameOf2 = (option) => option.long?.replace(/^--/, "") ?? "";
 var readLine = (program2, words) => {
   const line = { command: program2, plain: [], given: /* @__PURE__ */ new Map(), open: void 0, isPlain: false };
   for (const word of words) {
     if (line.open) {
-      line.given.set(nameOf(line.open), word);
+      line.given.set(nameOf2(line.open), word);
       line.open = void 0;
     } else if (line.isPlain) line.plain.push(word);
     else if (word === "--") line.isPlain = true;
@@ -10643,7 +10965,7 @@ var readLine = (program2, words) => {
       const option = flagOf(line.command, flag);
       if (!takesValue(option)) continue;
       if (value === void 0) line.open = option;
-      else line.given.set(nameOf(option), value);
+      else line.given.set(nameOf2(option), value);
     } else {
       const next = line.plain.length === 0 && line.command.commands.find((one) => one.name() === word);
       if (next) line.command = next;
@@ -10680,7 +11002,7 @@ var formats = async (names, line, isTarget) => {
 };
 var toolNames = async (names) => (await names.tools()).map(({ name, title }) => [name, title]);
 var valuesOf = async (names, line, option, word) => {
-  switch (nameOf(option)) {
+  switch (nameOf2(option)) {
     case "to":
       return option.flags.includes("<format>") ? formats(names, line, true) : [];
     case "from":
@@ -10841,7 +11163,7 @@ Register-ArgumentCompleter -Native -CommandName novitora -ScriptBlock {
 `;
 var SCRIPTS = { bash: BASH, zsh: ZSH, fish: FISH, powershell: POWERSHELL };
 var wantsTelemetry = (env3) => !/^(0|false|off|no)$/i.test(env3.NOVITORA_TELEMETRY?.trim() ?? "");
-var VERSION2 = "1.7.0";
+var VERSION2 = "1.8.0";
 var OURS = "https://api.novitora.com";
 var OTHERS = [
   { name: "uploads", host: "upload.novitora.com", without: "Without it no big file can be sent." },
@@ -11709,7 +12031,7 @@ var DEFAULT_API = "https://api.novitora.com";
 var AWAY_MS = 3e4;
 var apiOf = (env3) => withoutEnd(env3.NOVITORA_BASE_URL || DEFAULT_API).replace(/\/v1$/, "").replace(/^http:(?=\/\/([^/]+\.)?novitora\.com([:/]|$))/i, "https:");
 var tokensOf = (store, profile, first, send) => {
-  let now2 = first;
+  let now4 = first;
   let awayUntil = 0;
   let running;
   const reread = async () => {
@@ -11723,15 +12045,15 @@ var tokensOf = (store, profile, first, send) => {
     return found.secrets;
   };
   const renew = () => store.alone(profile.name, async () => {
-    now2 = await reread();
-    if (Date.now() < now2.renewAt) return;
-    const server = await SignInServer.of(profile.api, send, now2.issuer);
-    const fresh = { ...now2, ...await server.renew(now2.refreshToken) };
-    now2 = fresh;
+    now4 = await reread();
+    if (Date.now() < now4.renewAt) return;
+    const server = await SignInServer.of(profile.api, send, now4.issuer);
+    const fresh = { ...now4, ...await server.renew(now4.refreshToken) };
+    now4 = fresh;
     await store.renew(profile.name, fresh);
   });
   return async () => {
-    if (Date.now() >= now2.renewAt && (Date.now() >= awayUntil || Date.now() >= now2.endsAt)) {
+    if (Date.now() >= now4.renewAt && (Date.now() >= awayUntil || Date.now() >= now4.endsAt)) {
       running ??= renew().finally(() => {
         running = void 0;
       });
@@ -11739,11 +12061,11 @@ var tokensOf = (store, profile, first, send) => {
         await running;
       } catch (error) {
         const isAway = error instanceof SignInError && error.code === "sign_in_unreachable";
-        if (!isAway || Date.now() >= now2.endsAt) throw error;
+        if (!isAway || Date.now() >= now4.endsAt) throw error;
         awayUntil = Date.now() + AWAY_MS;
       }
     }
-    return now2.accessToken;
+    return now4.accessToken;
   };
 };
 var accessOf = async (env3, named, store, send) => {
@@ -12189,8 +12511,8 @@ var deliver = async (event, { url, secret, signal }) => {
 };
 var pad = (value) => String(value).padStart(2, "0");
 var lineOf = (event, { text }) => {
-  const now2 = /* @__PURE__ */ new Date();
-  const time = [now2.getHours(), now2.getMinutes(), now2.getSeconds()].map(pad).join(":");
+  const now4 = /* @__PURE__ */ new Date();
+  const time = [now4.getHours(), now4.getMinutes(), now4.getSeconds()].map(pad).join(":");
   return `${oneLine2(plain(`${time}  ${event.type.padEnd(14)}  ${event.data.id}  ${text}`))}
 `;
 };
@@ -12341,9 +12663,9 @@ var listen2 = async (flags, context, everyMs = EVERY_MS) => {
     fail2 = reject;
   });
   const hand = async ({ name, id }) => {
-    const now2 = performance.now();
-    nextRead = Math.max(nextRead + everyMs / READS_EACH_LOOK, now2);
-    if (nextRead > now2) await sleep5(nextRead - now2, void 0, { signal });
+    const now4 = performance.now();
+    nextRead = Math.max(nextRead + everyMs / READS_EACH_LOOK, now4);
+    if (nextRead > now4) await sleep5(nextRead - now4, void 0, { signal });
     const read2 = async (options) => {
       try {
         if (name === "job") return await client.jobs.get(id, {}, options);
@@ -12372,7 +12694,7 @@ var listen2 = async (flags, context, everyMs = EVERY_MS) => {
   const look = async (kind) => {
     const pause = usualOf(kind) * everyMs;
     const query = { finished: true, finished_after: new Date(kind.from).toISOString(), limit: 100 };
-    const now2 = kind.pages > 1 ? await ask2((options) => timeOfTheApi(client, options), pause) : 0;
+    const now4 = kind.pages > 1 ? await ask2((options) => timeOfTheApi(client, options), pause) : 0;
     let count2 = 0;
     const found = await ask2(async (options) => {
       count2 = 0;
@@ -12392,7 +12714,7 @@ var listen2 = async (flags, context, everyMs = EVERY_MS) => {
       return [...news.values()];
     }, pause);
     kind.pages = found.length > 0 ? 1 : Math.ceil(count2 / 100);
-    let newest = Math.max(kind.from + OVERLAP_MS, now2);
+    let newest = Math.max(kind.from + OVERLAP_MS, now4);
     for (const { id, at: at2 } of found) {
       kind.seen.set(id, at2);
       newest = Math.max(newest, at2);
@@ -12565,10 +12887,11 @@ var buildProgram = (run2, io, pipe, heard, done, used2) => {
     used2(found);
     return found;
   };
-  const clientFor = (apiKey) => {
+  const clientFor = (apiKey, onEvent) => {
     try {
       return new Novitora({
         apiKey: apiKey ?? null,
+        onEvent,
         ...env3.NOVITORA_BASE_URL ? { baseURL: env3.NOVITORA_BASE_URL } : {},
         // NOVITORA_USER_AGENT: a program that runs this one, such as our GitHub Action, puts its name first.
         userAgent: [env3.NOVITORA_USER_AGENT, `novitora-cli/${VERSION2}`].filter(Boolean).join(" "),
@@ -12581,10 +12904,9 @@ var buildProgram = (run2, io, pipe, heard, done, used2) => {
   };
   const contextFor = async (needsKey = true) => {
     const found = needsKey ? await access22() : void 0;
-    const client = clientFor(found?.apiKey);
     const hint = (error) => hintFor(found, error);
-    return {
-      client,
+    const context = {
+      client: clientFor(found?.apiKey, (event) => context.hear?.(event)),
       workSecret: found?.workSecret ?? "",
       hint,
       io,
@@ -12596,8 +12918,9 @@ var buildProgram = (run2, io, pipe, heard, done, used2) => {
       nothingFound: run2.nothingFound,
       ...run2.pace ? { pace: run2.pace } : {}
     };
+    return context;
   };
-  const print = (value) => io.stdout(`${jsonOf2(value)}
+  const print2 = (value) => io.stdout(`${jsonOf2(value)}
 `);
   const show2 = (text) => io.stdout(plain(text));
   const showLine = (text) => io.stdout(`${oneLine2(plain(text))}
@@ -12617,13 +12940,13 @@ var buildProgram = (run2, io, pipe, heard, done, used2) => {
     if (!name) {
       const all = [];
       for await (const one of client.tools.list({}, { signal })) all.push(one);
-      if (flags.json) return print(all);
+      if (flags.json) return print2(all);
       const width = all.reduce((most, one) => Math.min(60, Math.max(most, one.name.length)), 0);
       for (const one of all) showLine(`${one.name.padEnd(width)}  ${one.title}`);
       return;
     }
     const tool2 = await toolOf(client, name, { to: flags.to, from_format: flags.from }, signal);
-    if (flags.json) return print(tool2);
+    if (flags.json) return print2(tool2);
     show2(`${tool2.name}: ${tool2.description}
 `);
     const files = new Set(tool2.file_fields.map((one) => one.name));
@@ -12659,7 +12982,7 @@ ${tool2.docs_url}
     const query = { ...flags.from ? { from_format: flags.from } : {}, ...flags.to ? { to: flags.to } : {} };
     const found = [];
     for await (const one of client.formats.list(query, { signal })) found.push(one);
-    if (flags.json) print(found);
+    if (flags.json) print2(found);
     else for (const one of found) showLine(`${one.name} -> ${flags.to ?? one.converts_to.join(", ")}`);
     if (found.length === 0) {
       say(io, "There is no such conversion.");
@@ -12677,12 +13000,12 @@ ${tool2.docs_url}
       found.push(one);
       if (found.length >= limit) break;
     }
-    if (json) return print(found);
+    if (json) return print2(found);
     for (const one of found) showLine(`${one.id}  ${one.status.padEnd(9)}  ${one.created_at}  ${one.tool}`);
   });
   jobs.command("get").description("Print a job as JSON.").argument("<id>").option("--json", "print as JSON, which it does in any case").action(async (id) => {
     const job = await (await contextFor()).client.jobs.get(id, {}, { signal });
-    print(job);
+    print2(job);
     if (job.status === "failed") done(EXIT_FAILED);
   });
   jobs.command("wait").description("Wait for a job and save its result.").argument("<id>").option(
@@ -12715,25 +13038,25 @@ ${tool2.docs_url}
         ...out
       };
       result.outputs = await saveJob(context.client, job, place, signal);
-      if (flags.json) return print([result]);
+      if (flags.json) return print2([result]);
       for (const path2 of result.outputs) printPath(io, path2);
-      if (result.outputs.length === 0) print(job.data);
+      if (result.outputs.length === 0) print2(job.data);
     } catch (error) {
       if (!flags.json || signal.aborted) throw error;
       result.error = describe(error);
       sayError(io, "", result.error);
-      print([result]);
+      print2([result]);
       done(error instanceof UsageError ? EXIT_USAGE : exitOf(error));
     }
   });
   jobs.command("cancel").description("Stop a job.").argument("<id>").option("--json", "print the job as JSON").action(async (id, flags) => {
     const job = await (await contextFor()).client.jobs.cancel(id, { signal });
-    if (flags.json) return print(job);
+    if (flags.json) return print2(job);
     showLine(job.status);
   });
   jobs.command("delete").description("Delete a job with its files now, not after 24 hours.").argument("<id>").option("--json", "print as JSON").action(async (id, flags) => {
     await (await contextFor()).client.jobs.delete(id, { signal });
-    if (flags.json) return print({ id, deleted: true });
+    if (flags.json) return print2({ id, deleted: true });
     io.stdout("deleted\n");
   });
   program2.command("listen").description("Receive webhooks on this computer: each job that ends goes to your program as a signed event.").requiredOption("--to <address>", "where your program listens, such as localhost:3000/novitora").option("--events <types>", "only these, such as job.failed,batch.finished; repeat it for more", collect).option("--since <time>", "also what ended before now, such as 30m, 1h or 2d").action(async (flags) => {
@@ -12742,7 +13065,7 @@ ${tool2.docs_url}
   program2.command("trigger").description("Send your program a sample event, without a job and without a key.").argument("[type]", "such as job.succeeded, job.failed or batch.finished").option("--to <address>", "where your program listens; that of the last `novitora listen` when left out").option("--code <code>", "why the job failed, such as password_required").option("--late", "an event that comes a day late: its files are deleted").option("--twice", "the same event two times").option("--wrong-signature", "an event that your program has to refuse").action(
     async (type2, flags) => done(await trigger(type2, flags, { io, env: env3, signal }))
   );
-  program2.command("account").description("Show credits and limits as JSON.").option("--json", "print as JSON, which it does in any case").action(async () => print(await (await contextFor()).client.account.get({ signal })));
+  program2.command("account").description("Show credits and limits as JSON.").option("--json", "print as JSON, which it does in any case").action(async () => print2(await (await contextFor()).client.account.get({ signal })));
   program2.command("doctor").description("Look at the version, the key, the network and the folder, and say what to do. Shows no key.").option("--json", "print as JSON").action(async (flags) => {
     const report22 = await examine({
       env: env3,
@@ -12751,7 +13074,7 @@ ${tool2.docs_url}
       access: () => accessOf(env3, named(), store, run2.signIn?.send),
       ...run2.client ? { client: run2.client } : {}
     });
-    if (flags.json) print(report22);
+    if (flags.json) print2(report22);
     else show2(linesOf(report22));
     const failed = report22.checks.filter(({ status }) => status === "fail").map(({ name }) => name);
     if (failed.length > 0)
@@ -13288,9 +13611,9 @@ var show = (kind, marks, restOf) => {
 };
 var isUnsent = ({ status, error }) => status === "not_started" && error !== null && error.code === null && error.message.startsWith("Not sent");
 var fileOf = ({ inputs: [path2 = ""] }) => /^(https?:|\.\.\/|[a-z]:\/|(file|job)_[A-Za-z0-9]+$|$)/i.test(path2) ? void 0 : path2;
-var nameOf2 = ({ inputs }, tool2) => some(inputs, 2).join(", ") || tool2;
+var nameOf3 = ({ inputs }, tool2) => some(inputs, 2).join(", ") || tool2;
 var about2 = (one, tool2, text) => {
-  const name = nameOf2(one, tool2);
+  const name = nameOf3(one, tool2);
   return text.startsWith(`${name.split("/").at(-1)} `) ? text : `${name}: ${text}`;
 };
 var markFailures = (tool2, report3) => {
@@ -13462,7 +13785,7 @@ var inWorkflow = (text) => text.trimEnd().replace(/^novitora: /, "").replace("NO
   /may use [\d.,]*\d credits? (?:an?|per|each) (\w+) and has (?:[\d.,]*\d|none)( credits?)? left(, and this \w+ needs [\d,]*\d)?/g,
   "has too little left for the $1"
 ).replace(/limit of [\d.,]*\d credits? (?:an?|per|each) (\w+)/g, "limit for the $1");
-var hostOf = (address) => URL.canParse(address) ? new URL(address).hostname : address;
+var hostOf2 = (address) => URL.canParse(address) ? new URL(address).hostname : address;
 var NO_KEY = "A run for a pull request from a fork or from Dependabot gets no secrets.";
 var remarks = [];
 var remark = (text) => {
@@ -13545,7 +13868,7 @@ var work = async (tool2, signal) => {
     flags.includes("together"),
     flags.includes("each"),
     options,
-    hostOf(baseUrl)
+    hostOf2(baseUrl)
   ];
   const isLink = files.length === 0 && beside.length === 0 && /"\s*https?:\/\/[^"\s]+\s*"/i.test(options.replaceAll("\\/", "/"));
   const kept = isCached && !isLink ? await openCache(how, [lines, beside, out], apiKey, signal) : void 0;
@@ -13623,7 +13946,7 @@ setOutput("json-file", file);
 if (nothing) log2(nothing);
 var summary = nothing ? noteOf(tool, nothing) : report2.length > 0 ? summaryOf(tool, report2) : "";
 if (summary && env2.GITHUB_STEP_SUMMARY) appendFileSync2(env2.GITHUB_STEP_SUMMARY, summary);
-for (const one of report2) for (const path2 of one.outputs) log2(`${nameOf2(one, tool)} -> ${path2}`);
+for (const one of report2) for (const path2 of one.outputs) log2(`${nameOf3(one, tool)} -> ${path2}`);
 markWarnings(tool, report2, remarks);
 if (code !== 0 && !markFailures(tool, report2)) putUp("error", { text: last });
 process.exitCode = code;
